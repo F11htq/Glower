@@ -479,6 +479,9 @@ install -m 755 "$SRC/linux/glower-rescue" "$ROOTFS/usr/bin/glower-rescue"
 install -D -m 644 "$SRC/linux/apt-80glower-net" "$ROOTFS/etc/apt/apt.conf.d/80glower-net"
 install -D -m 644 "$SRC/linux/modprobe-glower-wl.conf" "$ROOTFS/etc/modprobe.d/glower-wl.conf"
 install -m 755 "$SRC/linux/glower-wifi-antenna" "$ROOTFS/usr/bin/glower-wifi-antenna"
+# Wi-Fi без энергосбережения: страховка к настройке NetworkManager —
+# при каждом подключении сценарий сам выключает сон карты
+install -D -m 755 "$SRC/linux/glower-wifi-powersave" "$ROOTFS/etc/NetworkManager/dispatcher.d/90-glower-wifi-powersave"
 # Сон: кому нельзя будить машину (agent/sleep.mjs находит, кто будит её
 # сразу после засыпания) — и хук, который перед сном применяет запреты
 install -m 755 "$SRC/linux/glower-sleep" "$ROOTFS/usr/bin/glower-sleep"

@@ -26,7 +26,13 @@ import os from 'node:os';
 
 const run = promisify(execFile);
 const КОНФ = process.env.GLOWER_ANTENNA_CONF || '/etc/glower/wifi-antenna';
-const ЗАМЕР = 'https://speedtest.selectel.ru/100MB';
+/* Серверы замера: первый, что отвечает. Один адрес (российский) из-за границы
+   или через VPN мог не открыться, и замер молча показывал нули. */
+const ЗАМЕРЫ = [
+  'https://speed.cloudflare.com/__down?bytes=100000000',
+  'https://proof.ovh.net/files/100Mb.dat',
+  'https://speedtest.selectel.ru/100MB',
+];
 const ВАРИАНТЫ = [3, 1, 2];
 export const НАЗВАНИЕ = { 1:'первая', 2:'вторая', 3:'обе' };
 
@@ -100,11 +106,21 @@ async function поставь(имя, маска){
   await run('sudo', ['-n', '/usr/bin/glower-wifi-antenna', имя, String(маска)], { timeout:20000 });
 }
 
+/* Какой из серверов замера сейчас отвечает: просим первый килобайт */
+async function адрес_замера(){
+  for (const адрес of ЗАМЕРЫ){
+    const код = await run('curl', ['-s', '-o', '/dev/null', '-w', '%{http_code}', '--max-time', '6', '-r', '0-1023', адрес],
+      { timeout:9000 }).then(р => р.stdout.trim()).catch(() => '');
+    if (код === '200' || код === '206') return адрес;
+  }
+  return null;
+}
+
 /* Скачивание в четыре потока; сколько приняла карта за окно замера */
-async function замерь(имя, секунд = 8){
+async function замерь(имя, адрес, секунд = 8){
   const потоки = [];
   for (let i = 0; i < 4; i++){
-    const п = spawn('curl', ['-s', '--max-time', String(секунд + 2), '-o', '/dev/null', ЗАМЕР], { stdio:'ignore' });
+    const п = spawn('curl', ['-s', '--max-time', String(секунд + 2), '-o', '/dev/null', адрес], { stdio:'ignore' });
     п.on('error', () => {});
     потоки.push(п);
   }
@@ -139,15 +155,21 @@ export function antenna(){
     подбор = { имя:карта.имя, шаг:'начинаю', замеры:[], готово:false, ошибка:null, выбрано:null };
     try {
       if (!await подключена(карта.имя)) throw new Error('Wi-Fi не подключён — подбирать не на чем');
+      const адрес = await адрес_замера();
+      if (!адрес) throw new Error('ни один сервер замера скорости не отвечает — проверьте интернет (или VPN) и повторите');
       for (const маска of ВАРИАНТЫ){
         подбор.шаг = 'антенны: ' + НАЗВАНИЕ[маска];
         await поставь(карта.имя, маска);
         let есть = false;
         for (let i = 0; i < 40 && !(есть = await подключена(карта.имя)); i++) await спи(1000);
         if (есть) await спи(5000);              // адрес и маршрут после подключения
-        const скорость = есть ? await замерь(карта.имя) : 0;
+        const скорость = есть ? await замерь(карта.имя, адрес) : 0;
         подбор.замеры.push({ маска, скорость, связь:есть });
       }
+      // Одни нули — замер ничего не измерил; молча оставить «обе» значило бы
+      // изобразить результат, которого нет
+      if (!подбор.замеры.some(з => з.скорость > 0))
+        throw new Error('замер не получил данных ни с одной антенной — Wi-Fi не подключался заново или нет интернета');
       const маска = выбери(подбор.замеры);
       подбор.шаг = 'сохраняю';
       await поставь(карта.имя, маска);

@@ -11,8 +11,8 @@
    ========================================================================== */
 import { createServer } from 'node:http';
 import { readFile, writeFile, mkdir, rm, rename, readdir, stat } from 'node:fs/promises';
-import { existsSync } from 'node:fs';
-import { join, resolve, relative, dirname, extname, sep } from 'node:path';
+import { existsSync, realpathSync, lstatSync } from 'node:fs';
+import { join, resolve, relative, dirname, extname, sep, isAbsolute } from 'node:path';
 import { homedir } from 'node:os';
 import dns from 'node:dns';
 import net from 'node:net';
@@ -90,10 +90,40 @@ function корзина(){
 }
 
 /* ---------- защита: наружу корня не выходим ---------- */
-function safe(parts){
+/* Мало сравнить текст пути: ссылка внутри корня может вести наружу. Поэтому
+   берём настоящий путь (realpath) самого глубокого существующего звена и
+   сверяем его с настоящим путём корня. Битая ссылка отклоняется: запись
+   через неё создала бы файл там, куда ведёт ссылка.
+   сама_ссылка: для удаления и переименования важен сам объект, а не то, на
+   что он указывает, — проверяем папку, где он лежит. */
+let КОРЕНЬ_НАСТОЯЩИЙ = null;
+function настоящий_корень(){
+  try { return (КОРЕНЬ_НАСТОЯЩИЙ = realpathSync(ROOT)); }
+  catch(e){ return ROOT; }
+}
+function внутри(корень, путь){
+  const r = relative(корень, путь);
+  return r === '' || !(r.startsWith('..') || isAbsolute(r));
+}
+function safe(parts, { сама_ссылка = false } = {}){
   const p = resolve(ROOT, ...(Array.isArray(parts) ? parts : String(parts || '').split('/')).filter(Boolean));
   const rel = relative(ROOT, p);
   if (rel.startsWith('..') || (rel.includes('..' + sep))) throw new Error('путь вне рабочей папки');
+  let x = сама_ссылка && p !== ROOT ? dirname(p) : p;
+  for (;;){
+    let st = null;
+    try { st = lstatSync(x); } catch(e){ if (e.code !== 'ENOENT') throw e; }
+    if (st){
+      let r;
+      try { r = realpathSync(x); }
+      catch(e){ throw new Error(st.isSymbolicLink() ? 'битая ссылка в рабочей папке' : e.message); }
+      if (!внутри(настоящий_корень(), r)) throw new Error('путь вне рабочей папки (ссылка ведёт наружу)');
+      break;
+    }
+    const вверх = dirname(x);
+    if (вверх === x) break;
+    x = вверх;
+  }
   return p;
 }
 
@@ -242,7 +272,7 @@ const API = {
     bump(); return { ok:true };
   },
   async 'fs.mkdir'({ path }){ await mkdir(safe(path), { recursive:true }); bump(); return { ok:true }; },
-  async 'fs.remove'({ path }){ await rm(safe(path), { recursive:true, force:true }); bump(); return { ok:true }; },
+  async 'fs.remove'({ path }){ await rm(safe(path, { сама_ссылка:true }), { recursive:true, force:true }); bump(); return { ok:true }; },
   /* Корзина — системная, по стандарту freedesktop: та же, что у
      Проводника и у любой программы Linux. Удалённое со стола не пропадает
      и не прячется в памяти страницы, а лежит в ~/.local/share/Trash,
@@ -283,7 +313,7 @@ const API = {
     }
     return { ok:true };
   },
-  async 'fs.rename'({ from, to }){ await rename(safe(from), safe(to)); bump(); return { ok:true }; },
+  async 'fs.rename'({ from, to }){ await rename(safe(from, { сама_ссылка:true }), safe(to)); bump(); return { ok:true }; },
   async 'fs.stat'({ path }){
     const st = await stat(safe(path));
     return { size:st.size, dir:st.isDirectory(), ctime:+st.birthtimeMs || +st.ctimeMs, mtime:+st.mtimeMs };
@@ -386,19 +416,52 @@ const API = {
 };
 
 /* ---------- сервер: статика оболочки + JSON-RPC ---------- */
+/* CORS больше не открываем: агента зовут панель и скрипты, а не сайты. */
 const send = (res, code, body, headers = {}) => {
-  res.writeHead(code, { 'Access-Control-Allow-Origin':'*',
-    'Access-Control-Allow-Headers':'content-type', 'Cache-Control':'no-store', ...headers });
+  res.writeHead(code, { 'Cache-Control':'no-store', ...headers });
   res.end(body);
 };
 
+/* Защита от запросов из браузера. Прослушивания одного 127.0.0.1 мало:
+   любая открытая страница может слать запросы на localhost, а DNS rebinding
+   подставляет чужое имя узла. Поэтому:
+   - Host должен быть localhost / 127.0.0.1 / [::1] (без чужих имён);
+   - Origin у наших клиентов (ureq, curl, node fetch) не бывает, а браузер
+     ставит его на любой кросс-доменный POST, — есть Origin, значит отказ. */
+const ХОСТЫ = new Set(['localhost', '127.0.0.1', '[::1]']);
+function чужой_запрос(req){
+  if (req.headers.origin) return 'запрос из браузера отклонён';
+  const h = String(req.headers.host || '');
+  const m = h.match(/^(\[[0-9a-f:]+\]|[^:]+)(?::(\d+))?$/i);
+  if (!m || !ХОСТЫ.has(m[1].toLowerCase())) return 'неверный адрес узла';
+  if (m[2] && +m[2] !== PORT) return 'неверный порт';
+  return null;
+}
+const МАКС_ТЕЛО = 32 * 1024 * 1024; // самый большой законный вызов — запись файла
+
 const server = createServer(async (req, res) => {
-  if (req.method === 'OPTIONS') return send(res, 204, '');
+  const отказ = чужой_запрос(req);
+  if (отказ) return send(res, 403, отказ);
+  if (req.method === 'OPTIONS') return send(res, 403, 'forbidden');
 
   if (req.url.split('?')[0] === '/rpc'){
     let raw = '';
-    req.on('data', c => raw += c);
+    let размер = 0;
+    let много = false;
+    req.on('data', c => {
+      if (много) return;
+      размер += c.length;
+      if (размер > МАКС_ТЕЛО){
+        много = true;
+        send(res, 413, JSON.stringify({ ok:false, error:'запрос слишком большой' }),
+          { 'Content-Type':'application/json; charset=utf-8', 'Connection':'close' });
+        req.destroy();
+        return;
+      }
+      raw += c;
+    });
     req.on('end', async () => {
+      if (много) return;
       let out;
       try {
         const { method, params } = JSON.parse(raw || '{}');
