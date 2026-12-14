@@ -29,9 +29,9 @@ const КОНФ = process.env.GLOWER_ANTENNA_CONF || '/etc/glower/wifi-antenna';
 /* Серверы замера: первый, что отвечает. Один адрес (российский) из-за границы
    или через VPN мог не открыться, и замер молча показывал нули. */
 const ЗАМЕРЫ = [
-  'https://speed.cloudflare.com/__down?bytes=100000000',
-  'https://proof.ovh.net/files/100Mb.dat',
-  'https://speedtest.selectel.ru/100MB',
+  { проба:'https://speed.cloudflare.com/__down?bytes=1024', замер:'https://speed.cloudflare.com/__down?bytes=100000000' },
+  { проба:'https://proof.ovh.net/files/100Mb.dat',          замер:'https://proof.ovh.net/files/100Mb.dat' },
+  { проба:'https://speedtest.selectel.ru/100MB',            замер:'https://speedtest.selectel.ru/100MB' },
 ];
 const ВАРИАНТЫ = [3, 1, 2];
 export const НАЗВАНИЕ = { 1:'первая', 2:'вторая', 3:'обе' };
@@ -106,12 +106,17 @@ async function поставь(имя, маска){
   await run('sudo', ['-n', '/usr/bin/glower-wifi-antenna', имя, String(маска)], { timeout:20000 });
 }
 
-/* Какой из серверов замера сейчас отвечает: просим первый килобайт */
-async function адрес_замера(){
-  for (const адрес of ЗАМЕРЫ){
-    const код = await run('curl', ['-s', '-o', '/dev/null', '-w', '%{http_code}', '--max-time', '6', '-r', '0-1023', адрес],
-      { timeout:9000 }).then(р => р.stdout.trim()).catch(() => '');
-    if (код === '200' || код === '206') return адрес;
+/* Какой из серверов замера сейчас отвечает. Смотрим только код ответа: если
+   сервер не понимает «дай первый килобайт» и льёт файл целиком, curl обрывает
+   его по времени и выходит с ошибкой, но код ответа к тому моменту уже есть —
+   его берём и из ошибки. (Раньше выход с ошибкой считался «не отвечает», и
+   подбор падал на любом таком сервере, в том числе на рабочем.) */
+export async function адрес_замера(список = ЗАМЕРЫ){
+  for (const { проба, замер } of список){
+    const вывод = await run('curl', ['-s', '-o', '/dev/null', '-w', '%{http_code}', '--max-time', '6', '-r', '0-1023', проба],
+      { timeout:9000 }).then(р => р.stdout, е => е.stdout || '');
+    const код = String(вывод).trim();
+    if (код === '200' || код === '206') return замер;
   }
   return null;
 }
