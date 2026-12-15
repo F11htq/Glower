@@ -30,12 +30,45 @@ fn связь() -> &'static ureq::Agent {
     СВЯЗЬ.get_or_init(|| ureq::AgentBuilder::new().timeout_connect(Duration::from_secs(3)).build())
 }
 
+/// Порт агента — из его адреса («http://127.0.0.1:8123»).
+fn порт_из(url: &str) -> String {
+    url
+        .rsplit(':')
+        .next()
+        .filter(|п| !п.is_empty() && п.chars().all(|с| с.is_ascii_digit()))
+        .unwrap_or("8123")
+        .to_string()
+}
+
+/// Токен из файла агента: одна строка «X-Glower-Token: <токен>».
+fn токен_из(текст: &str) -> Option<String> {
+    let т = текст.trim().strip_prefix("X-Glower-Token:")?.trim();
+    if т.is_empty() { None } else { Some(т.to_string()) }
+}
+
+/// Токен агента. Файл кладёт сам агент: $GLOWER_TOKEN_DIR, иначе
+/// $XDG_RUNTIME_DIR, иначе /tmp — как в shell-скриптах системы.
+fn токен() -> Option<String> {
+    let каталог = std::env::var("GLOWER_TOKEN_DIR")
+        .ok()
+        .filter(|к| !к.is_empty())
+        .or_else(|| std::env::var("XDG_RUNTIME_DIR").ok().filter(|к| !к.is_empty()))
+        .unwrap_or_else(|| "/tmp".into());
+    let файл = format!("{каталог}/glower-agent-{}.token", порт_из(&адрес()));
+    токен_из(&std::fs::read_to_string(файл).ok()?)
+}
+
 /// Вызов, который ждёт ответа. Только из рабочих потоков.
 pub fn зов(метод: &str, доводы: Value, срок: u64) -> Result<Value, String> {
-    let ответ = связь()
+    let mut запрос = связь()
         .post(&format!("{}/rpc", адрес()))
-        .timeout(Duration::from_secs(срок))
-        .send_json(json!({ "method": метод, "params": доводы }));
+        .timeout(Duration::from_secs(срок));
+    // Токен читаем при каждом вызове, а не запоминаем: агент перезапускается
+    // и выдаёт новый, а панель живёт дольше него.
+    if let Some(т) = токен() {
+        запрос = запрос.set("X-Glower-Token", &т);
+    }
+    let ответ = запрос.send_json(json!({ "method": метод, "params": доводы }));
     let тело: Value = match ответ {
         Ok(о) => о.into_json().map_err(|е| е.to_string())?,
         // Агент отвечает отказом с телом — причину берём из него
@@ -180,4 +213,27 @@ pub fn слушай(состояния: &[&str], просьбы: &[&str]) -> asy
         }
     });
     откуда
+}
+
+#[cfg(test)]
+mod тесты {
+    use super::*;
+
+    #[test]
+    fn порт_берётся_из_адреса() {
+        assert_eq!(порт_из("http://127.0.0.1:8123"), "8123");
+        assert_eq!(порт_из("http://localhost:9000"), "9000");
+        assert_eq!(порт_из("http://[::1]:8700"), "8700");
+        // без порта — порт по умолчанию, а не обрывок адреса
+        assert_eq!(порт_из("http://localhost"), "8123");
+    }
+
+    #[test]
+    fn токен_читается_из_строки_заголовка() {
+        assert_eq!(токен_из("X-Glower-Token: abc123\n"), Some("abc123".to_string()));
+        assert_eq!(токен_из("X-Glower-Token:abc123"), Some("abc123".to_string()));
+        assert_eq!(токен_из("X-Glower-Token: \n"), None);
+        assert_eq!(токен_из("что-то другое"), None);
+        assert_eq!(токен_из(""), None);
+    }
 }

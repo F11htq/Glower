@@ -13,6 +13,7 @@
 #  Имена переменных латиницей: dash кириллических не понимает.
 # ==========================================================================
 PORT="${GLOWER_PORT:-8123}"
+TOKEN_HDR="${GLOWER_TOKEN_DIR:-${XDG_RUNTIME_DIR:-/tmp}}/glower-agent-$PORT.token"
 LOG="${GLOWER_LOG:-/var/log/glower-session.log}"
 [ -r "$LOG" ] || LOG="$HOME/glower-session.log"
 
@@ -56,7 +57,7 @@ alive() {
 # спросить у него самого: отвечает на своём порту, значит работает.
 # Врач уже докладывал «агента НЕТ» и тут же приводил его ответы — такому
 # врачу веры нет.
-if curl -s --max-time 3 -o /dev/null "http://localhost:$PORT/" 2>/dev/null
+if curl -H @"$TOKEN_HDR" -s --max-time 3 -o /dev/null "http://localhost:$PORT/" 2>/dev/null
 then agent_answers=1; else agent_answers=0; fi
 
 for pair in 'рабочий стол:glower-panel' \
@@ -75,7 +76,7 @@ done
 
 echo
 echo "=== панель ==="
-busy=$(curl -s --max-time 3 -X POST "http://localhost:$PORT/rpc" \
+busy=$(curl -H @"$TOKEN_HDR" -s --max-time 3 -X POST "http://localhost:$PORT/rpc" \
         -H 'Content-Type: application/json' \
         -d '{"method":"ui.last","params":{"тема":"стол-занят"}}' 2>/dev/null)
 case "$busy" in
@@ -93,7 +94,7 @@ fi
 
 # Куда стол пускает развёрнутые окна. Число видно сразу: если «top» не
 # совпал с ростом полосы, заголовок программы окажется под ней.
-area=$(curl -s --max-time 3 -X POST "http://localhost:$PORT/rpc" \
+area=$(curl -H @"$TOKEN_HDR" -s --max-time 3 -X POST "http://localhost:$PORT/rpc" \
         -H 'Content-Type: application/json' \
         -d '{"method":"ui.last","params":{"тема":"рабочая-область"}}' 2>/dev/null)
 case "$area" in
@@ -104,7 +105,7 @@ echo
 echo "=== снимок экрана ==="
 # Win+Shift+S приходил, рамка не появлялась, и понять было нечего. Спрашиваем
 # у агента: чем он умеет снимать, что видит про экран и жив ли slurp.
-shot=$(curl -s --max-time 6 -X POST "http://localhost:$PORT/rpc" \
+shot=$(curl -H @"$TOKEN_HDR" -s --max-time 6 -X POST "http://localhost:$PORT/rpc" \
         -H 'Content-Type: application/json' \
         -d '{"method":"sys.shot.проба","params":{}}' 2>/dev/null)
 case "$shot" in
@@ -154,7 +155,7 @@ fi
 
 echo
 echo "=== Bluetooth ==="
-bt=$(curl -s --max-time 4 -X POST "http://localhost:$PORT/rpc" \
+bt=$(curl -H @"$TOKEN_HDR" -s --max-time 4 -X POST "http://localhost:$PORT/rpc" \
       -H 'Content-Type: application/json' \
       -d '{"method":"sys.bt.почему","params":{}}' 2>/dev/null)
 case "$bt" in

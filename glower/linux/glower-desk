@@ -22,9 +22,10 @@ esac
 case "$WHERE" in next) WHERE=вперёд ;; prev) WHERE=назад ;; esac
 
 PORT="${GLOWER_PORT:-8123}"
+TOKEN_HDR="${GLOWER_TOKEN_DIR:-${XDG_RUNTIME_DIR:-/tmp}}/glower-agent-$PORT.token"
 BODY="{\"method\":\"ui.say\",\"params\":{\"тема\":\"стол\",\"что\":\"$WHERE\"}}"
 
 command -v curl >/dev/null 2>&1 || { echo "в системе нет curl" >&2; exit 1; }
-curl -sf -m 5 -X POST -H 'Content-Type: application/json' -d "$BODY" \
+curl -H @"$TOKEN_HDR" -sf -m 5 -X POST -H 'Content-Type: application/json' -d "$BODY" \
   "http://127.0.0.1:$PORT/rpc" >/dev/null || {
   echo "оболочка не отвечает — переключать некому" >&2; exit 1; }

@@ -28,6 +28,7 @@ if [ "${1:-}" = "отмени" ] || [ "${1:-}" = "combo" ]; then
 fi
 
 PORT="${GLOWER_PORT:-8123}"
+TOKEN_HDR="${GLOWER_TOKEN_DIR:-${XDG_RUNTIME_DIR:-/tmp}}/glower-agent-$PORT.token"
 URL="http://127.0.0.1:$PORT/rpc"
 
 # «замок» — Win+L из любой программы. Запирает агент: он знает, какой
@@ -36,7 +37,7 @@ URL="http://127.0.0.1:$PORT/rpc"
 if [ "${1:-}" = "замок" ]; then
   : > "$MARK" 2>/dev/null || true
   command -v curl >/dev/null 2>&1 || { echo "в системе нет curl" >&2; exit 1; }
-  curl -sf -m 5 -X POST -H 'Content-Type: application/json' \
+  curl -H @"$TOKEN_HDR" -sf -m 5 -X POST -H 'Content-Type: application/json' \
     -d '{"method":"sys.power","params":{"action":"lock"}}' "$URL" >/dev/null
   exit $?
 fi
@@ -46,7 +47,7 @@ fi
 # не разбудили ли машину сразу.
 if [ "${1:-}" = "сон" ]; then
   command -v curl >/dev/null 2>&1 || { echo "в системе нет curl" >&2; exit 1; }
-  curl -sf -m 10 -X POST -H 'Content-Type: application/json' \
+  curl -H @"$TOKEN_HDR" -sf -m 10 -X POST -H 'Content-Type: application/json' \
     -d '{"method":"sys.power","params":{"action":"suspend"}}' "$URL" >/dev/null
   exit $?
 fi
@@ -56,7 +57,7 @@ fi
 if [ "${1:-}" = "медиа" ]; then
   case "${2:-}" in PlayPause|Next|Previous|Stop) ;; *) echo "непонятная просьба: ${2:-}" >&2; exit 2 ;; esac
   command -v curl >/dev/null 2>&1 || { echo "в системе нет curl" >&2; exit 1; }
-  curl -sf -m 3 -X POST -H 'Content-Type: application/json' \
+  curl -H @"$TOKEN_HDR" -sf -m 3 -X POST -H 'Content-Type: application/json' \
     -d '{"method":"ui.say","params":{"тема":"медиа","что":"'"$2"'"}}' "$URL" >/dev/null
   exit $?
 fi
@@ -70,7 +71,7 @@ if [ "${1:-}" = "клавиша" ]; then
   # вставить как есть.
   case "$COMBO" in ''|*[!A-Za-z0-9-]*) echo "непонятное сочетание: $COMBO" >&2; exit 2 ;; esac
   command -v curl >/dev/null 2>&1 || { echo "в системе нет curl" >&2; exit 1; }
-  curl -sf -m 3 -X POST -H 'Content-Type: application/json' \
+  curl -H @"$TOKEN_HDR" -sf -m 3 -X POST -H 'Content-Type: application/json' \
     -d '{"method":"ui.say","params":{"тема":"клавиша","что":"'"$COMBO"'"}}' "$URL" >/dev/null
   exit $?
 fi
@@ -98,5 +99,5 @@ if [ "$WHAT" = переключи ] && [ -z "${GLOWER_WM_PID:-}" ]; then
 fi
 
 command -v curl >/dev/null 2>&1 || { echo "в системе нет curl" >&2; exit 1; }
-curl -sf -m 5 -X POST -H 'Content-Type: application/json' -d "$BODY" "$URL" >/dev/null || {
+curl -H @"$TOKEN_HDR" -sf -m 5 -X POST -H 'Content-Type: application/json' -d "$BODY" "$URL" >/dev/null || {
   echo "панель не отвечает — открывать меню некому" >&2; exit 1; }

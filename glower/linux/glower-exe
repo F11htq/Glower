@@ -16,6 +16,7 @@
 # ==========================================================================
 set -u
 PORT="${GLOWER_PORT:-8123}"
+TOKEN_HDR="${GLOWER_TOKEN_DIR:-${XDG_RUNTIME_DIR:-/tmp}}/glower-agent-$PORT.token"
 FILE="${1:-}"
 
 [ -n "$FILE" ] || { echo "нужен путь к файлу" >&2; exit 2; }
@@ -32,7 +33,7 @@ print(json.dumps({'method': 'ui.say',
                  ensure_ascii=False))
 PY
 )
-  curl -sf --max-time 3 -X POST "http://localhost:$PORT/rpc" \
+  curl -H @"$TOKEN_HDR" -sf --max-time 3 -X POST "http://localhost:$PORT/rpc" \
        -H 'Content-Type: application/json' --data "$BODY" >/dev/null 2>&1
 }
 

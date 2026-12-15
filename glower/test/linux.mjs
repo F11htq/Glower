@@ -9,7 +9,7 @@
    ========================================================================== */
 import { spawn, spawnSync } from 'node:child_process';
 import { mkdtemp, readFile } from 'node:fs/promises';
-import { existsSync, statSync } from 'node:fs';
+import { existsSync, statSync, readFileSync } from 'node:fs';
 import { tmpdir, hostname, totalmem } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -28,6 +28,26 @@ if (process.platform !== 'linux'){
 }
 
 const WS = await mkdtemp(join(tmpdir(), 'glower-'));
+
+/* Агент отвечает только тому, кто показал токен. Токены всех проверочных
+   агентов лежат в одном каталоге (его знают и агенты — через окружение, и
+   проверки), а fetch ниже сам подставляет токен к вызовам /rpc. Вызов
+   с { noToken:true } идёт без него — так проверяется отказ. */
+const ТОКЕНЫ = await mkdtemp(join(tmpdir(), 'glower-tok-'));
+process.env.GLOWER_TOKEN_DIR = ТОКЕНЫ;
+const токен_порта = порт => readFileSync(join(ТОКЕНЫ, `glower-agent-${порт}.token`), 'utf8');
+const _fetch = globalThis.fetch;
+globalThis.fetch = (url, опции = {}) => {
+  const м = String(url).match(/^http:\/\/localhost:(\d+)\/rpc$/);
+  const { noToken, ...прочее } = опции;
+  if (м && !noToken){
+    try {
+      const [имя, ...знач] = токен_порта(м[1]).trim().split(':');
+      прочее.headers = { ...(прочее.headers || {}), [имя]: знач.join(':').trim() };
+    } catch(e){ /* токена ещё нет — пусть агент ответит отказом */ }
+  }
+  return _fetch(url, прочее);
+};
 /* Корзина — своя, проверочная: настоящую корзину машины не трогаем */
 const КОРЗИНА = await mkdtemp(join(tmpdir(), 'glower-trash-'));
 const agent = spawn(process.execPath,
@@ -50,6 +70,28 @@ const rpc = async (method, params) => {
   return j.result;
 };
 globalThis.Platform = { rpc, mode:'native' };
+
+/* Токен агента: без него, с чужим и с верным */
+{
+  const тело = JSON.stringify({ method:'ping', params:{} });
+  const без = await fetch(`http://localhost:${PORT}/rpc`, { method:'POST', noToken:true,
+    headers:{ 'Content-Type':'application/json' }, body:тело });
+  check('без токена агент отказывает (401)', без.status === 401, String(без.status));
+  const чужой = await fetch(`http://localhost:${PORT}/rpc`, { method:'POST', noToken:true,
+    headers:{ 'Content-Type':'application/json', 'X-Glower-Token':'0'.repeat(64) }, body:тело });
+  check('чужой токен того же размера не подходит (401)', чужой.status === 401, String(чужой.status));
+  const короткий = await fetch(`http://localhost:${PORT}/rpc`, { method:'POST', noToken:true,
+    headers:{ 'Content-Type':'application/json', 'X-Glower-Token':'0' }, body:тело });
+  check('короткий токен не подходит (401)', короткий.status === 401, String(короткий.status));
+  const верный = await fetch(`http://localhost:${PORT}/rpc`, { method:'POST',
+    headers:{ 'Content-Type':'application/json' }, body:тело });
+  check('верный токен пускает', верный.status === 200 && (await верный.json()).ok === true);
+  const файл = join(ТОКЕНЫ, `glower-agent-${PORT}.token`);
+  check('файл токена читает только хозяин (0600)', (statSync(файл).mode & 0o777) === 0o600,
+    (statSync(файл).mode & 0o777).toString(8));
+  check('файл токена — готовый заголовок для curl -H @файл',
+    /^X-Glower-Token: [0-9a-f]{64}\n$/.test(readFileSync(файл, 'utf8')));
+}
 /* Те же вызовы, что были у страницы в js/os.js */
 const OS = globalThis.OS = {
   caps:null,

@@ -23,6 +23,7 @@ if command -v glower-snip >/dev/null 2>&1; then
 fi
 
 PORT="${GLOWER_PORT:-8123}"
+TOKEN_HDR="${GLOWER_TOKEN_DIR:-${XDG_RUNTIME_DIR:-/tmp}}/glower-agent-$PORT.token"
 URL="http://127.0.0.1:$PORT/rpc"
 
 # Кавычки внутри JSON собираем сами: сюда приходит только одно из двух слов,
@@ -30,7 +31,7 @@ URL="http://127.0.0.1:$PORT/rpc"
 BODY="{\"method\":\"ui.say\",\"params\":{\"тема\":\"снимок\",\"что\":\"$MODE\"}}"
 
 if command -v curl >/dev/null 2>&1; then
-  curl -sf -m 5 -X POST -H 'Content-Type: application/json' -d "$BODY" "$URL" >/dev/null || {
+  curl -H @"$TOKEN_HDR" -sf -m 5 -X POST -H 'Content-Type: application/json' -d "$BODY" "$URL" >/dev/null || {
     echo "оболочка не отвечает — снимок сделать некому" >&2; exit 1; }
 else
   echo "в системе нет curl — сказать оболочке нечем" >&2; exit 1

@@ -13,7 +13,8 @@
    ========================================================================== */
 import { createServer } from 'node:http';
 import { readFile, writeFile, mkdir, rm, rename, readdir, stat } from 'node:fs/promises';
-import { existsSync, realpathSync, lstatSync } from 'node:fs';
+import { existsSync, realpathSync, lstatSync, writeFileSync, unlinkSync } from 'node:fs';
+import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { join, resolve, relative, dirname, sep, isAbsolute } from 'node:path';
 import { homedir } from 'node:os';
 import dns from 'node:dns';
@@ -399,6 +400,46 @@ function чужой_запрос(req){
   if (m[2] && +m[2] !== PORT) return 'неверный порт';
   return null;
 }
+/* ---------- токен агента ----------
+
+   Привязки к 127.0.0.1 и проверки Origin мало: до порта дотянется любая
+   программа на машине, в том числе чужого пользователя. Поэтому /rpc
+   отвечает только тому, кто показал токен. Токен случайный, живёт столько,
+   сколько живёт агент, и лежит файлом, который читает только его хозяин:
+
+     <каталог>/glower-agent-<порт>.token   (права 0600), одна строка:
+     X-Glower-Token: <64 шестнадцатеричных знака>
+
+   Строка — готовый заголовок: shell-скрипты передают файл прямо в curl
+   (curl -H @файл), панель и проверки читают его так же.
+   Каталог: $GLOWER_TOKEN_DIR, иначе $XDG_RUNTIME_DIR, иначе /tmp.
+   Не вышло записать токен — агент не стартует: открытый агент хуже мёртвого. */
+const ТОКЕН = randomBytes(32).toString('hex');
+const ТОКЕН_ФАЙЛ = join(process.env.GLOWER_TOKEN_DIR || process.env.XDG_RUNTIME_DIR || '/tmp',
+  `glower-agent-${PORT}.token`);
+function запиши_токен(){
+  /* Прежний файл от прошлого запуска убираем; чужой (в /tmp такое возможно)
+     не трогаем и по ссылке не идём — пусть лучше агент не встанет. */
+  try {
+    const st = lstatSync(ТОКЕН_ФАЙЛ);
+    if (process.getuid && st.uid !== process.getuid()) throw new Error('файл токена принадлежит другому пользователю');
+    unlinkSync(ТОКЕН_ФАЙЛ);
+  } catch(e){ if (e.code !== 'ENOENT') throw e; }
+  writeFileSync(ТОКЕН_ФАЙЛ, `X-Glower-Token: ${ТОКЕН}\n`, { flag:'wx', mode:0o600 });
+}
+try { запиши_токен(); }
+catch(e){
+  console.error(`Агент не запущен: не вышло записать токен в ${ТОКЕН_ФАЙЛ} — ${e.message}`);
+  process.exit(1);
+}
+process.on('exit', () => { try { unlinkSync(ТОКЕН_ФАЙЛ); } catch(e){} });
+for (const сигнал of ['SIGTERM', 'SIGINT', 'SIGHUP']) process.on(сигнал, () => process.exit(0));
+const токен_верный = req => {
+  const ждём = Buffer.from(ТОКЕН);
+  const есть = Buffer.from(String(req.headers['x-glower-token'] || ''));
+  return есть.length === ждём.length && timingSafeEqual(есть, ждём);
+};
+
 const МАКС_ТЕЛО = 32 * 1024 * 1024; // самый большой законный вызов — запись файла
 
 const server = createServer(async (req, res) => {
@@ -407,6 +448,9 @@ const server = createServer(async (req, res) => {
   if (req.method === 'OPTIONS') return send(res, 403, 'forbidden');
 
   if (req.url.split('?')[0] === '/rpc'){
+    if (!токен_верный(req))
+      return send(res, 401, JSON.stringify({ ok:false, error:'нужен токен агента' }),
+        { 'Content-Type':'application/json; charset=utf-8' });
     let raw = '';
     let размер = 0;
     let много = false;
