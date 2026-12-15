@@ -1,6 +1,6 @@
 {
   "name": "glower-os",
-  "version": "1.0.1200",
+  "version": "12.4.0",
   "private": true,
   "description": "GlowerOS: рабочий стол на Rust (panel), свой оконный сервер (wm) и агент системы на Node",
   "scripts": {

@@ -465,7 +465,8 @@ done
 # Берём метку из самого дерева. Если git недоступен (собирают из архива),
 # пишем хотя бы день сборки — это лучше, чем ничего.
 RELEASE=$(git -C "$SRC/.." describe --tags --always --dirty 2>/dev/null \
-          || date -u +%Y-%m-%d)
+          || sed -n 's/^ *"version": *"\([^"]*\)".*/\1/p' "$SRC/package.json" | head -n1)
+[ -n "$RELEASE" ] || RELEASE=$(date -u +%Y-%m-%d)
 printf '%s\n' "$RELEASE" > "$ROOTFS/etc/glower-release"
 echo "  версия сборки: $RELEASE"
 install -m 755 "$SRC/linux/glower-session" "$ROOTFS/usr/bin/glower-session"

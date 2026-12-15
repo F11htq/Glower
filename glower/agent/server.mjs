@@ -6,13 +6,15 @@
    прав: вызовы по HTTP на /rpc, только с 127.0.0.1.
    Запуск:  node agent/server.mjs [--port 8123] [--root ~/GlowerOS] [--system]
 
-   Намеренно НЕ умеет: запускать программы, читать что-либо вне корневой
-   папки, ходить в сеть. Это граница доверия, а не недоделка.
+   Границы: всё, что опасно (запуск программ, питание, установка на диск,
+   пакеты, сети Wi-Fi), закрыто и открывается только явными ключами
+   --allow-*; произвольных команд нет ни в каком режиме. Файлы агент читает
+   и пишет только внутри корневой папки. Наружу сам ходит лишь за погодой.
    ========================================================================== */
 import { createServer } from 'node:http';
 import { readFile, writeFile, mkdir, rm, rename, readdir, stat } from 'node:fs/promises';
 import { existsSync, realpathSync, lstatSync } from 'node:fs';
-import { join, resolve, relative, dirname, extname, sep, isAbsolute } from 'node:path';
+import { join, resolve, relative, dirname, sep, isAbsolute } from 'node:path';
 import { homedir } from 'node:os';
 import dns from 'node:dns';
 import net from 'node:net';
@@ -54,7 +56,6 @@ const arg = (name, def) => {
 };
 const PORT = +arg('port', 8123);
 const ROOT = resolve(arg('root', join(homedir(), 'GlowerOS')));
-const MAX_INLINE = 256 * 1024;          // файлы больше не грузим в дерево целиком
 const ALLOW_OPEN   = process.argv.includes('--allow-open');    // открывать файлы в системе
 const ALLOW_POWER  = process.argv.includes('--allow-power');   // выключение и перезагрузка
 const ALLOW_LAUNCH = process.argv.includes('--allow-launch');  // запуск программ машины
@@ -67,12 +68,6 @@ const SYSTEM       = process.argv.includes('--system') || ALLOW_POWER || ALLOW_L
 let rev = 0;
 const bump = () => { rev++; };
 
-const TEXT = /\.(txt|md|log|json|js|css|html?|xml|csv|ini|conf|yml|yaml|py|sh|ts|jsx?)$/i;
-const IMAGE = /\.(png|jpe?g|gif|webp|bmp|svg|ico)$/i;
-const MIME = { html:'text/html', js:'text/javascript', css:'text/css', json:'application/json',
-  png:'image/png', jpg:'image/jpeg', svg:'image/svg+xml', ico:'image/x-icon', mjs:'text/javascript',
-  /* обои дистрибутивов бывают и такими */
-  jpeg:'image/jpeg', webp:'image/webp', avif:'image/avif' };
 
 /* Программы системы, переписанные на Rust: id страницы → имя программы */
 const НАТИВНЫЕ = { notepad:'glower-notepad', calc:'glower-calc', files:'glower-files', settings:'glower-settings', store:'glower-store',
@@ -127,38 +122,6 @@ function safe(parts, { сама_ссылка = false } = {}){
   return p;
 }
 
-/* ---------- чтение дерева ---------- */
-async function tree(dir = ROOT, depth = 0){
-  const out = {};
-  let items = [];
-  try { items = await readdir(dir, { withFileTypes:true }); } catch(e){ return out; }
-  for (const it of items){
-    if (it.name.startsWith('.')) continue;
-    const full = join(dir, it.name);
-    let st;
-    try { st = await stat(full); } catch(e){ continue; }
-    if (it.isDirectory()){
-      out[it.name] = { type:'dir', name:it.name, ctime:+st.birthtimeMs || +st.ctimeMs, mtime:+st.mtimeMs,
-        children: depth < 6 ? await tree(full, depth + 1) : {} };
-    } else {
-      const node = { type:'file', name:it.name, ctime:+st.birthtimeMs || +st.ctimeMs, mtime:+st.mtimeMs, size:st.size };
-      if (st.size <= MAX_INLINE && TEXT.test(it.name)){
-        try { node.body = await readFile(full, 'utf8'); } catch(e){ node.body = ''; }
-      } else if (st.size <= MAX_INLINE && IMAGE.test(it.name)){
-        try {
-          const b = await readFile(full);
-          const ext = extname(it.name).slice(1).toLowerCase();
-          node.img = `data:${MIME[ext] || 'image/' + ext};base64,` + b.toString('base64');
-        } catch(e){}
-      } else {
-        node.body = ''; node.truncated = true;
-      }
-      out[it.name] = node;
-    }
-  }
-  return out;
-}
-
 /* ---------- слежение за рабочей папкой ---------- */
 import { watch } from 'node:fs';
 let watcher = null;
@@ -171,10 +134,10 @@ function startWatch(){
 function startPoll(){                   // если рекурсивное слежение недоступно
   let last = '';
   setInterval(async () => {
-    const sig = JSON.stringify(await tree()).length + ':' + Date.now().toString().slice(0, 8);
-    const short = sig.split(':')[0];
-    if (last && short !== last) bump();
-    last = short;
+    let sig = '';
+    try { sig = String((await stat(ROOT)).mtimeMs); } catch(e){}
+    if (last && sig !== last) bump();
+    last = sig;
   }, 3000);
 }
 
@@ -256,7 +219,6 @@ const API = {
              canPower:ALLOW_POWER, canLaunch:ALLOW_LAUNCH, rev };
   },
   async 'fs.rev'(){ return { rev }; },
-  async 'fs.tree'(){ return { root:{ type:'dir', name:'', children: await tree() } }; },
   async 'fs.read'({ path }){ return { body: await readFile(safe(path), 'utf8') }; },
   async 'fs.write'({ path, body }){
     const p = safe(path);
