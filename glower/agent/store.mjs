@@ -16,6 +16,7 @@
 
    Ответы помним: сведения о программе — час, подборки — полчаса.
    ========================================================================== */
+import { execFile } from 'node:child_process';
 import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
@@ -177,6 +178,70 @@ async function картинка(адрес){
   return отдай(б);
 }
 
+/* ---------- какой программе Flathub отвечает пакет Ubuntu ----------
+
+   У программы из репозитория Ubuntu нет Flathub-идентификатора, а скриншоты
+   лежат именно там. Ищем его честно, в три шага, и берём только то, в чём
+   уверены: лучше пустое место, чем чужие картинки.
+   1. В метаданных самого пакета (/usr/share/metainfo/*.xml) записан
+      идентификатор программы; у GIMP, VLC и многих других он совпадает
+      с Flathub.
+   2. Если не вышло — строгое совпадение в поиске Flathub: имя или последняя
+      часть идентификатора равны имени пакета (без регистра и знаков).
+   3. Что бы ни нашли, проверяем запросом к Flathub: такая программа есть. */
+
+/* <id> из файла metainfo: «org.gimp.GIMP», «org.gimp.GIMP.desktop» → первое */
+export function ид_из_метаданных(xml){
+  const м = /<id[^>]*>\s*([^<\s]+)\s*<\/id>/i.exec(String(xml || ''));
+  if (!м) return '';
+  const ид = м[1].replace(/\.desktop$/i, '');
+  return APPID.test(ид) ? ид : '';
+}
+
+/* Из ответа поиска Flathub — одна программа, если совпадение однозначное */
+export function выбери_совпадение(пакет, имя, находки){
+  const проще = с => String(с || '').toLowerCase().replace(/[^a-z0-9а-яё]/g, '');
+  const п = проще(пакет), н = проще(имя);
+  if (!п) return '';
+  const подходят = (Array.isArray(находки) ? находки : []).map(х => {
+    const ид = String((х && (х.app_id || х.id)) || '');
+    if (!APPID.test(ид)) return null;
+    const хвост = проще(ид.split('.').pop()), название = проще(х.name);
+    const точно = хвост === п || название === п || (н && название === н);
+    return точно ? { ид, веса:+х.installs_last_month || 0 } : null;
+  }).filter(Boolean).sort((а, б) => б.веса - а.веса);
+  return подходят.length ? подходят[0].ид : '';
+}
+
+function запусти(команда, доводы){
+  return new Promise(готово => {
+    execFile(команда, доводы, { timeout:5000, maxBuffer:4 << 20 }, (ош, вывод) => готово(ош ? '' : String(вывод)));
+  });
+}
+
+async function ид_из_пакета(пакет){
+  const файлы = (await запусти('dpkg-query', ['-L', пакет])).split('\n')
+    .filter(ф => /^\/usr\/share\/(metainfo|appdata)\/[^/]+\.xml$/.test(ф)).slice(0, 4);
+  for (const ф of файлы){
+    const ид = ид_из_метаданных(await readFile(ф, 'utf8').catch(() => ''));
+    if (ид) return ид;
+  }
+  return '';
+}
+
+async function есть_на_flathub(ид){
+  try { return !!(await json(`${FLATHUB}/appstream/${encodeURIComponent(ид)}`)); }
+  catch(e){ return false; }
+}
+
+async function найди_на_flathub(пакет, имя){
+  const о = await fetch(`${FLATHUB}/search`, { method:'POST', headers:{ 'Content-Type':'application/json' },
+    signal:AbortSignal.timeout(15000), body:JSON.stringify({ query:String(имя || пакет).slice(0, 80) }) });
+  if (!о.ok) return '';
+  const д = await о.json().catch(() => null);
+  return выбери_совпадение(пакет, имя, д && д.hits);
+}
+
 const язык_из = я => ЯЗЫК.test(String(я || '')) ? String(я) : 'ru';
 
 export function store(){
@@ -245,6 +310,23 @@ export function store(){
         итог[id] = найди_оценку(все, id);
       }
       return итог;
+    },
+
+    /* Какая программа Flathub соответствует пакету Ubuntu — ради скриншотов.
+       Пустой ид — не нашли или не уверены */
+    async 'store.match'({ пакет, имя }){
+      const п = String(пакет || '');
+      if (!ПАКЕТ.test(п)) throw new Error('неверное имя пакета');
+      const название = String(имя || '').slice(0, 80);
+      return запомни('совпадение|' + п + '|' + название, 86400000, async () => {
+        try {
+          const из_пакета = await ид_из_пакета(п);
+          if (из_пакета && await есть_на_flathub(из_пакета)) return { ид:из_пакета };
+          const из_поиска = await найди_на_flathub(п, название);
+          if (из_поиска && await есть_на_flathub(из_поиска)) return { ид:из_поиска };
+        } catch(e){ /* нет сети или Flathub занят — просто без скриншотов */ }
+        return { ид:'' };
+      });
     },
 
     async 'store.shot'({ адрес }){ return картинка(String(адрес || '')); }

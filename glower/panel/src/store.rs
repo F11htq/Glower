@@ -2256,6 +2256,28 @@ fn программа(п: &П, прога: &Прога) {
         снимки_з.hide();
         лента_снимков.set_no_show_all(true);
         снимки_з.set_no_show_all(true);
+        // Пакет Ubuntu: скриншоты — с Flathub, если там нашлась та же программа
+        {
+            let (снимки2, снимки_з2, лента2, п2) = (снимки.clone(), снимки_з.clone(), лента_снимков.clone(), п.clone());
+            спроси(п, "store.match", json!({ "пакет": прога.пакет, "имя": прога.имя }), move |о| {
+                let Some(ид) = о.ok().map(|о| строка(&о, "ид")).filter(|и| !и.is_empty()) else { return };
+                let п3 = п2.clone();
+                спроси(&п2, "store.details", json!({ "ид": ид, "язык": язык() }), move |д| {
+                    let Ok(д) = д else { return };
+                    let список = д["скриншоты"].as_array().cloned().unwrap_or_default();
+                    if список.is_empty() {
+                        return;
+                    }
+                    лента2.set_no_show_all(false);
+                    снимки_з2.set_no_show_all(false);
+                    снимки_з2.show();
+                    лента2.show_all();
+                    for с in список {
+                        скриншот(&п3, &снимки2, строка(&с, "адрес"), строка(&с, "подпись"));
+                    }
+                });
+            });
+        }
         // Пакет Ubuntu: оценки ODRS по имени пакета
         let (факты2, полосы2) = (факты.clone(), полосы.clone());
         let ключ = прога.пакет.clone();

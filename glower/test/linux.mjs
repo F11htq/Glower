@@ -1247,14 +1247,24 @@ try {
             && св.загрузок === 3966300 && св.за_месяц === 52953 && св.проверено && св.сайт === 'https://www.gimp.org/');
           const от = м.из_отзыва({ user_display:null, rating:80, summary:'Хорошо', description:'Работает', date_created:1 });
           check('Магазин: отзыв ODRS — звёзды из сотни, безымянный автор', от.оценка === 4 && от.кто === 'Без имени' && от.текст === 'Работает');
+          check('Магазин: идентификатор программы берётся из metainfo пакета',
+            м.ид_из_метаданных('<component type="desktop-application"><id>org.gimp.GIMP.desktop</id></component>') === 'org.gimp.GIMP'
+            && м.ид_из_метаданных('<id>VLC</id>') === '' && м.ид_из_метаданных('') === '');
+          const находки = [{ app_id:'org.gimp.GIMP', name:'GIMP', installs_last_month:50000 }, { app_id:'org.example.GimpPlugin', name:'Gimp Plugin' },
+            { app_id:'org.telegram.desktop', name:'Telegram Desktop', installs_last_month:90000 }, { app_id:'../../etc', name:'gimp' }];
+          check('Магазин: пакету подбирается только однозначное совпадение Flathub',
+            м.выбери_совпадение('gimp', 'GIMP', находки) === 'org.gimp.GIMP'
+            && м.выбери_совпадение('telegram-desktop', 'Telegram', находки) === 'org.telegram.desktop'
+            && м.выбери_совпадение('gimp-data', 'GIMP data', находки) === ''
+            && м.выбери_совпадение('', '', находки) === '' && м.выбери_совпадение('gimp', '', null) === '');
           const ст = м.store();
-          const отказы = await Promise.all([ст['store.details']({ ид:'../../etc' }), ст['store.collection']({ вид:'всё' }), ст['store.shot']({ адрес:'https://evil.example/a.png' })]
+          const отказы = await Promise.all([ст['store.details']({ ид:'../../etc' }), ст['store.collection']({ вид:'всё' }), ст['store.shot']({ адрес:'https://evil.example/a.png' }), ст['store.match']({ пакет:'../../etc' })]
             .map(п => п.then(() => false, () => true)));
           check('Магазин: агент не ходит по чужим адресам и не берёт странных имён', отказы.every(Boolean));
           const маг = await readFile(join(root, 'panel', 'src', 'store.rs'), 'utf8');
           const пар = await readFile(join(root, 'panel', 'src', 'settings.rs'), 'utf8');
           check('Магазин: витрина, топ по загрузкам, лучшие по оценкам, библиотека, загрузки, желаемое, подсказки, строка команды',
-            ['"store.details"', '"store.reviews"', '"store.collection"', '"store.ratings"', '"store.shot"', 'Топ по загрузкам', 'Лучшие по оценкам',
+            ['"store.details"', '"store.reviews"', '"store.collection"', '"store.ratings"', '"store.shot"', '"store.match"', 'Топ по загрузкам', 'Лучшие по оценкам',
              'fn библиотека', 'fn загрузки', 'fn желаемое', 'fn подскажи', 'fn команда', 'магазин-желаемое.json', 'магазин-история.json']
               .every(с => маг.includes(с)) && /'\.\/store\.mjs'/.test(await readFile(join(root, 'agent', 'server.mjs'), 'utf8')));
           check('Магазин: источник и «только свободные» — из Параметров, и Магазин следит за ними',
