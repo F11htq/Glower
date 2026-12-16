@@ -1264,7 +1264,7 @@ try {
           const маг = await readFile(join(root, 'panel', 'src', 'store.rs'), 'utf8');
           const пар = await readFile(join(root, 'panel', 'src', 'settings.rs'), 'utf8');
           check('Магазин: витрина, топ по загрузкам, лучшие по оценкам, библиотека, загрузки, желаемое, подсказки, строка команды',
-            ['"store.details"', '"store.reviews"', '"store.collection"', '"store.ratings"', '"store.shot"', '"store.match"', 'Топ по загрузкам', 'Лучшие по оценкам',
+            ['"store.details"', '"store.reviews"', '"store.collection"', '"store.ratings"', '"store.shot"', '"store.match"', 'fn проявь', 'gtk-enable-animations', 'Топ по загрузкам', 'Лучшие по оценкам',
              'fn библиотека', 'fn загрузки', 'fn желаемое', 'fn подскажи', 'fn команда', 'магазин-желаемое.json', 'магазин-история.json']
               .every(с => маг.includes(с)) && /'\.\/store\.mjs'/.test(await readFile(join(root, 'agent', 'server.mjs'), 'utf8')));
           check('Магазин: источник и «только свободные» — из Параметров, и Магазин следит за ними',

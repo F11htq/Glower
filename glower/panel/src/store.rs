@@ -37,7 +37,9 @@ const ИСТОРИЯ: &str = "магазин-история.json";
 
 /* Стиль — именами цветов системы (@glower_…): тёмная и светлая тема и
    акцент из Параметров меняют Магазин вместе со всеми окнами. Анимаций
-   почти нет: витрина сменяется плавным переходом, и только */
+   немного и они неторопливые: витрина сменяется плавным переходом, экран и
+   пришедшее из сети проявляются, подсветка при наведении перетекает. Если
+   анимации в системе выключены — всё мгновенно */
 const СТИЛЬ: &str = r#"
 .store .side { background-color: @glower_bg2; border-right: 1px solid alpha(@glower_fg, 0.07); padding: 10px 8px; }
 .store .brand { padding: 4px 10px 12px; }
@@ -112,6 +114,7 @@ const СТИЛЬ: &str = r#"
 .store .toast { background-color: @glower_bg3; border: 1px solid alpha(@glower_fg, 0.12); border-radius: 14px; padding: 10px 14px; min-width: 230px; }
 .store .toast .n { font-weight: 700; }
 .store .sug { padding: 4px; }
+.store .side button.nav, .store button.card, .store .row, .store button.get, .store button.ghost, .store .seg button, .store .sug button, .store .dot { transition: background-color 180ms ease-out, color 180ms ease-out, border-color 180ms ease-out, box-shadow 180ms ease-out; }
 .store .sug button { border: none; background: none; box-shadow: none; padding: 6px 10px; border-radius: 8px; }
 .store .sug button:hover { background-color: alpha(@glower_fg, 0.08); }
 "#;
@@ -418,6 +421,66 @@ where
             дело(о);
         }
     });
+}
+
+/* ---------- мягкие анимации ----------
+
+   Немного и неторопливо: появление экрана и того, что приходит из сети
+   (скриншоты, «похожие»), плавная подсветка при наведении — она в стиле.
+   Если в системе анимации выключены, всё просто показывается сразу. */
+
+thread_local! {
+    static ПРОЯВЛЕНИЙ: Cell<u64> = Cell::new(0);
+    static ПРОШЛЫЙ_ЭКРАН: RefCell<String> = RefCell::new(String::new());
+}
+
+/// Анимации в системе включены? (та же настройка у всех окон)
+fn анимации_включены() -> bool {
+    gtk::Settings::default().map(|н| н.property::<bool>("gtk-enable-animations")).unwrap_or(true)
+}
+
+/// Мягкое появление: прозрачность 0 → 1 за `мс` после паузы `ждать_мс`.
+/// Новое появление того же виджета отменяет прежнее.
+fn проявь(в: &impl IsA<gtk::Widget>, мс: u64, ждать_мс: u64) {
+    if !анимации_включены() {
+        return;
+    }
+    let в: gtk::Widget = в.as_ref().clone();
+    let моё = ПРОЯВЛЕНИЙ.with(|с| {
+        с.set(с.get() + 1);
+        с.get()
+    });
+    unsafe { в.set_data("проявь", моё) };
+    let слабый = в.downgrade();
+    в.set_opacity(0.0);
+    let начало = std::time::Instant::now();
+    glib::timeout_add_local(Duration::from_millis(16), move || {
+        let Some(в) = слабый.upgrade() else { return glib::ControlFlow::Break };
+        let текущее = unsafe { в.data::<u64>("проявь").map(|н| *н.as_ref()) };
+        if текущее != Some(моё) {
+            return glib::ControlFlow::Break;
+        }
+        let прошло = начало.elapsed().as_millis() as u64;
+        if прошло < ждать_мс {
+            return glib::ControlFlow::Continue;
+        }
+        let т = ((прошло - ждать_мс) as f64 / мс.max(1) as f64).min(1.0);
+        в.set_opacity(1.0 - (1.0 - т).powi(3));
+        if т >= 1.0 { glib::ControlFlow::Break } else { glib::ControlFlow::Continue }
+    });
+}
+
+/// Какой это экран — чтобы плавно проявлять только смену, а не каждую перерисовку
+fn ключ_экрана(э: &Экран) -> String {
+    match э {
+        Экран::Обзор => "обзор".into(),
+        Экран::Раздел(id) => format!("раздел:{id}"),
+        Экран::Программа(п) => format!("программа:{}", п.ключ()),
+        Экран::Поиск(_) => "поиск".into(),
+        Экран::Загрузки => "загрузки".into(),
+        Экран::Библиотека => "библиотека".into(),
+        Экран::Желаемое => "желаемое".into(),
+    }
 }
 
 /// Всплывающая записка в углу окна — на три с половиной секунды
@@ -1332,6 +1395,10 @@ fn рисуй(п: &П) {
     рисуй_бок(п);
     п.тело.show_all();
     п.прокрутка.vadjustment().set_value(0.0);
+    let ключ = ключ_экрана(&экран);
+    if ПРОШЛЫЙ_ЭКРАН.with(|к| к.replace(ключ.clone())) != ключ {
+        проявь(&п.тело, 240, 0);
+    }
 }
 
 /* ---------- боковая полоса ---------- */
@@ -2272,6 +2339,7 @@ fn программа(п: &П, прога: &Прога) {
                     снимки_з2.set_no_show_all(false);
                     снимки_з2.show();
                     лента2.show_all();
+                    проявь(&лента2, 260, 0);
                     for с in список {
                         скриншот(&п3, &снимки2, строка(&с, "адрес"), строка(&с, "подпись"));
                     }
@@ -2369,6 +2437,7 @@ fn скриншот(п: &П, ряд: &gtk::Box, адрес: String, подпис
         очисти(&б2);
         б2.add(&gtk::Image::from_pixbuf(Some(&мал)));
         б2.show_all();
+        проявь(&б2, 300, 0);
         // Щелчок — во всю ширину окна
         б2.connect_clicked(move |_| {
             let Some(п) = п2.upgrade() else { return };
@@ -2410,6 +2479,7 @@ fn похожие(п: &П, место: &gtk::Box, раздел: &str, кроме
         узнай_оценки(&п2, список.iter().take(8).map(|х| х.ключ()).collect());
         место2.add(&л);
         место2.show_all();
+        проявь(&л, 280, 0);
     });
 }
 
