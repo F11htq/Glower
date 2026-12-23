@@ -10,14 +10,17 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 const СТИЛЬ: &str = r#"
-.calc .hist { font-size: 15px; opacity: 0.55; min-height: 20px; }
+.calc .hist { font-size: 13px; opacity: 0.58; min-height: 22px; }
+.calc { background-color: @glower_bg; }
+.calc button { transition: background-color 130ms ease-out, box-shadow 130ms ease-out; }
+.calc button:hover { box-shadow: inset 0 0 0 1px alpha(@glower_fg, 0.08); }
 .calc .value { font-size: 44px; font-weight: 300; }
-.calc .display { padding: 18px 20px 10px; }
-.calc .keys { padding: 8px 12px 14px; }
-.calc button { font-size: 17px; border-radius: 12px; min-height: 52px; padding: 0; }
+.calc .display { padding: 22px 22px 14px; background-color: alpha(@glower_fg, 0.025); border-bottom: 1px solid alpha(@glower_fg, 0.07); }
+.calc .keys { padding: 12px 14px 16px; }
+.calc button { font-size: 17px; font-weight: 600; border-radius: 14px; min-height: 54px; padding: 0; }
 .calc button.fn { background-color: alpha(@glower_fg, 0.11); }
-.calc button.op { background-color: rgba(99, 102, 241, 0.35); }
-.calc button.eq { background-image: linear-gradient(140deg, #a5b4fc, #6366f1); color: #ffffff; }
+.calc button.op { background-color: alpha(@glower_accent, 0.24); }
+.calc button.eq { background-image: linear-gradient(140deg, @glower_accent, @glower_accent2); color: #ffffff; font-weight: 700; }
 "#;
 
 /// Что набрано: текущее число строкой, прежнее и действие между ними.
@@ -162,7 +165,7 @@ pub fn запусти() -> ! {
 
     let окно = gtk::Window::new(gtk::WindowType::Toplevel);
     окно.set_title("Калькулятор");
-    окно.set_default_size(340, 500);
+    окно.set_default_size(360, 520);
     окно.set_icon_name(Some("accessories-calculator"));
     окно.style_context().add_class("glower-app");
     crate::apps::строка_заголовка(&окно);

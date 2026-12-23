@@ -16,6 +16,7 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
 const СТИЛЬ: &str = r#"
+.files { background-color: @glower_bg; }
 .files .sidebar { background-color: @glower_bg2; border-right: 1px solid alpha(@glower_fg, 0.07); }
 .files .sidebar list { background-color: transparent; }
 .files .sidebar row { padding: 6px 12px; border-radius: 8px; margin: 1px 6px; }
@@ -24,13 +25,13 @@ const СТИЛЬ: &str = r#"
 .files .crumbs button { padding: 4px 8px; background-color: transparent; }
 .files .crumbs button:hover { background-color: alpha(@glower_fg, 0.09); }
 .files .crumbs .sep { opacity: 0.4; }
-.files .crumbs { background-color: alpha(@glower_fg, 0.05); border-radius: 9px; padding: 0 4px; }
+.files .crumbs { background-color: alpha(@glower_fg, 0.05); border: 1px solid alpha(@glower_fg, 0.07); border-radius: 10px; padding: 0 4px; }
 .files iconview { background-color: @glower_bg2; }
 .files iconview:selected { background-color: alpha(@glower_accent, 0.35); border-radius: 8px; }
 .files treeview { background-color: @glower_bg2; }
 .files treeview:selected { background-color: alpha(@glower_accent, 0.35); }
 .files treeview header button { background-color: @glower_bg; border: none; border-bottom: 1px solid alpha(@glower_fg, 0.07); padding: 4px 8px; }
-.files .trashbar { padding: 6px 10px; background-color: @glower_bg3; border-bottom: 1px solid alpha(@glower_fg, 0.07); }
+.files .trashbar { padding: 8px 12px; background-color: @glower_bg3; border-bottom: 1px solid alpha(@glower_fg, 0.07); }
 .files entry.error { border-color: #f87171; }
 "#;
 
@@ -1613,7 +1614,7 @@ pub fn запусти(доводы: Vec<String>) -> ! {
         .unwrap_or_else(glib::home_dir);
 
     let окно = gtk::Window::new(gtk::WindowType::Toplevel);
-    окно.set_default_size(980, 620);
+    окно.set_default_size(1040, 680);
     окно.set_icon_name(Some("system-file-manager"));
     окно.style_context().add_class("glower-app");
     crate::apps::строка_заголовка(&окно);
@@ -1667,7 +1668,9 @@ pub fn запусти(доводы: Vec<String>) -> ! {
     let поиск = gtk::Entry::new();
     поиск.set_placeholder_text(Some("Поиск"));
     поиск.set_icon_from_icon_name(gtk::EntryIconPosition::Primary, Some("edit-find-symbolic"));
-    поиск.set_width_chars(10);
+    поиск.set_width_chars(8);
+    поиск.set_max_width_chars(16);
+    поиск.set_hexpand(false);
     панель.add(&поиск);
     колонка.add(&панель);
 
@@ -1692,13 +1695,23 @@ pub fn запусти(доводы: Vec<String>) -> ! {
     прокрутка.add(&места);
     прокрутка.set_vexpand(true);
     бок.add(&прокрутка);
-    бок.set_size_request(180, -1);
+    бок.set_size_request(156, -1);
     середина.pack1(&бок, false, false);
     let вкладки = gtk::Notebook::new();
     вкладки.set_scrollable(true);
     вкладки.set_show_border(false);
     середина.pack2(&вкладки, true, false);
     середина.set_vexpand(true);
+    {
+        let бок_адапт = бок.clone();
+        let ширина_бока = Cell::new(156);
+        середина.connect_size_allocate(move |_, а| {
+            let ширина = if а.width() < 720 { 132 } else { 156 };
+            if ширина_бока.replace(ширина) != ширина {
+                бок_адапт.set_size_request(ширина, -1);
+            }
+        });
+    }
     колонка.add(&середина);
 
     let строка = gtk::Label::new(None);

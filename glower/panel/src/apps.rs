@@ -219,6 +219,51 @@ check:checked, radio:checked {
 check:checked { -gtk-icon-source: -gtk-icontheme("object-select-symbolic"); }
 radio:checked { -gtk-icon-source: -gtk-icontheme("media-record-symbolic"); -gtk-icon-transform: scale(0.6); }
 check:indeterminate { background-color: @glower_accent; border-color: @glower_accent; -gtk-icon-source: -gtk-icontheme("list-remove-symbolic"); color: #ffffff; }
+/* Единая основа интерфейсов Glower: одинаковые поля, кнопки, списки и
+   поверхности во всех нативных приложениях. Цвета берутся только из темы. */
+.glower-app button {
+  min-height: 32px;
+  padding: 6px 12px;
+  border-radius: 10px;
+  transition: background-color 140ms ease-out, border-color 140ms ease-out, box-shadow 140ms ease-out;
+}
+.glower-app button:disabled { opacity: 0.42; }
+.glower-app button:focus { box-shadow: inset 0 0 0 2px alpha(@glower_accent, 0.72); }
+.glower-app button.accent,
+.glower-app button.suggested-action {
+  background-image: linear-gradient(135deg, @glower_accent, @glower_accent2);
+  color: #ffffff;
+  font-weight: 600;
+}
+.glower-app button.accent label,
+.glower-app button.suggested-action label { color: #ffffff; }
+.glower-app entry, .glower-app searchentry, .glower-app spinbutton {
+  min-height: 34px;
+  padding: 5px 10px;
+  border-radius: 10px;
+  border: 1px solid alpha(@glower_fg, 0.13);
+  background-color: alpha(@glower_fg, 0.055);
+  box-shadow: none;
+}
+.glower-app entry:focus, .glower-app searchentry:focus, .glower-app spinbutton:focus {
+  border-color: alpha(@glower_accent, 0.85);
+  box-shadow: 0 0 0 2px alpha(@glower_accent, 0.14);
+}
+.glower-app frame { border: 1px solid alpha(@glower_fg, 0.09); border-radius: 12px; }
+.glower-app frame > label { color: @glower_fg; }
+.glower-app separator { background-color: alpha(@glower_fg, 0.09); min-height: 1px; min-width: 1px; }
+.glower-app list, .glower-app list row { background-color: transparent; }
+.glower-app list row { border-radius: 9px; transition: background-color 120ms ease-out; }
+.glower-app list row:hover { background-color: alpha(@glower_fg, 0.055); }
+.glower-app list row:selected { background-color: alpha(@glower_accent, 0.22); }
+.glower-app treeview { background-color: @glower_bg; color: @glower_fg; }
+.glower-app treeview:selected { background-color: alpha(@glower_accent, 0.30); color: @glower_fg; }
+.glower-app treeview header button { border-radius: 0; min-height: 30px; }
+.glower-app progressbar trough { min-height: 7px; border-radius: 5px; background-color: alpha(@glower_fg, 0.10); }
+.glower-app progressbar progress { min-height: 7px; border-radius: 5px; background-image: linear-gradient(90deg, @glower_accent, @glower_accent2); }
+.glower-app scrollbar slider { min-width: 7px; min-height: 7px; border-radius: 8px; background-color: alpha(@glower_fg, 0.24); }
+.glower-app scrollbar slider:hover { background-color: alpha(@glower_fg, 0.40); }
+.glower-app .statusbar { background-color: alpha(@glower_fg, 0.025); }
 "#;
 
 /// Имя программы для оконного сервера (по нему её узнают док и Alt+Tab),

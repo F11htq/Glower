@@ -18,21 +18,22 @@ use std::rc::Rc;
 use std::time::Duration;
 
 const СТИЛЬ: &str = r#"
+.music { background-color: @glower_bg; }
 .music .art {
   font-size: 64px;
   min-width: 160px;
   min-height: 160px;
   border-radius: 24px;
-  background-image: linear-gradient(140deg, #f472b6, #a855f7);
+  background-image: linear-gradient(140deg, @glower_accent, @glower_accent2);
   color: #ffffff;
 }
-.music .m-title { font-size: 18px; font-weight: bold; }
+.music .m-title { font-size: 20px; font-weight: 700; }
 .music button.pp { min-width: 54px; min-height: 54px; border-radius: 27px; font-size: 20px; background-image: linear-gradient(140deg, @glower_accent, @glower_accent2); }
-.music button.ctl { font-size: 16px; min-width: 42px; min-height: 42px; border-radius: 21px; }
+.music button.ctl { font-size: 16px; min-width: 44px; min-height: 44px; border-radius: 22px; }
 .music list { background-color: transparent; }
 .music list row { padding: 6px 10px; border-radius: 8px; }
 .music list row:selected { background-color: alpha(@glower_accent, 0.25); }
-.music .now { color: #8fb0ff; font-weight: bold; }
+.music .now { color: @glower_accent2; font-weight: 700; }
 "#;
 
 const РАСШИРЕНИЯ: &[&str] = &["mp3", "flac", "ogg", "oga", "opus", "m4a", "aac", "wav", "wma", "webm", "mka"];
@@ -405,7 +406,7 @@ pub fn запусти(доводы: Vec<String>) -> ! {
 
     let окно = gtk::Window::new(gtk::WindowType::Toplevel);
     окно.set_title("Музыка");
-    окно.set_default_size(460, 640);
+    окно.set_default_size(500, 680);
     окно.set_icon_name(Some("audio-x-generic"));
     окно.style_context().add_class("glower-app");
     crate::apps::строка_заголовка(&окно);

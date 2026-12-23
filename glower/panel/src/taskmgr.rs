@@ -14,10 +14,12 @@ use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 const СТИЛЬ: &str = r#"
-.taskmgr .cards { padding: 12px; }
+.taskmgr .cards { padding: 14px; }
+.taskmgr { background-color: @glower_bg; }
+.taskmgr .tm-card { border: 1px solid alpha(@glower_fg, 0.08); border-radius: 14px; }
 .taskmgr .tm-card { background-color: alpha(@glower_fg, 0.05); border-radius: 12px; padding: 10px 14px; }
 .taskmgr .tm-k { font-size: 12px; opacity: 0.6; }
-.taskmgr .tm-v { font-size: 20px; font-weight: 600; }
+.taskmgr .tm-v { font-size: 22px; font-weight: 700; }
 .taskmgr treeview { background-color: @glower_bg2; }
 .taskmgr treeview:selected { background-color: alpha(@glower_accent, 0.35); }
 .taskmgr treeview header button { background-color: @glower_bg; border: none; border-bottom: 1px solid alpha(@glower_fg, 0.07); padding: 4px 8px; }
@@ -318,7 +320,7 @@ pub fn запусти() -> ! {
     gtk::StyleContext::add_provider_for_screen(&gtk::gdk::Screen::default().expect("экран"), &стиль, gtk::STYLE_PROVIDER_PRIORITY_APPLICATION + 1);
 
     let окно = gtk::Window::new(gtk::WindowType::Toplevel);
-    окно.set_default_size(760, 600);
+    окно.set_default_size(860, 640);
     окно.set_icon_name(Some("utilities-system-monitor"));
     окно.style_context().add_class("glower-app");
     crate::apps::строка_заголовка(&окно);
@@ -329,6 +331,10 @@ pub fn запусти() -> ! {
     let карточки = gtk::Box::new(gtk::Orientation::Horizontal, 10);
     карточки.style_context().add_class("cards");
     карточки.set_homogeneous(true);
+    карточки.connect_size_allocate(|ряд, а| {
+        let нужно = if а.width() < 680 { gtk::Orientation::Vertical } else { gtk::Orientation::Horizontal };
+        if ряд.orientation() != нужно { ряд.set_orientation(нужно); }
+    });
     let карточка = |заголовок: &str, с_графиком: bool| -> (gtk::Label, Option<gtk::DrawingArea>) {
         let к = gtk::Box::new(gtk::Orientation::Vertical, 4);
         к.style_context().add_class("tm-card");
