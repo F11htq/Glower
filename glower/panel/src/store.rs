@@ -41,10 +41,10 @@ const ИСТОРИЯ: &str = "магазин-история.json";
    пришедшее из сети проявляются, подсветка при наведении перетекает. Если
    анимации в системе выключены — всё мгновенно */
 const СТИЛЬ: &str = r#"
-.store .side { background-color: @glower_bg2; border-right: 1px solid alpha(@glower_fg, 0.07); padding: 10px 8px; }
-.store .brand { padding: 4px 10px 12px; }
+.store .side { background-color: @glower_bg2; border-right: 1px solid alpha(@glower_fg, 0.07); padding: 12px 10px; }
+.store .brand { padding: 6px 12px 14px; }
 .store .brand label { font-size: 16px; font-weight: 700; }
-.store .side button.nav { padding: 6px 10px; border-radius: 9px; background: none; box-shadow: none; border: none; }
+.store .side button.nav { padding: 9px 12px; min-height: 36px; border-radius: 10px; background: none; box-shadow: none; border: none; }
 .store .side button.nav label { font-size: 13px; }
 .store .side.narrow button.nav { padding: 8px; }
 .store .side.narrow .brand { padding: 4px 0 12px; }
@@ -63,11 +63,11 @@ const СТИЛЬ: &str = r#"
 .store .seg button { border: none; background: none; box-shadow: none; padding: 5px 8px; border-radius: 8px; font-size: 12px; opacity: 0.75; }
 .store .seg button.on { background-color: @glower_accent; opacity: 1; }
 .store .seg button.on label { color: #ffffff; }
-.store .top { padding: 10px 22px; border-bottom: 1px solid alpha(@glower_fg, 0.07); }
-.store .body { padding: 20px 22px 40px; }
+.store .top { padding: 12px 22px; border-bottom: 1px solid alpha(@glower_fg, 0.07); }
+.store .body { padding: 18px 18px 36px; }
 .store .h { font-size: 18px; font-weight: 700; margin: 22px 2px 10px; }
 .store .h.first { margin-top: 0; }
-.store .hero { border-radius: 20px; padding: 26px; min-height: 170px; color: #ffffff; }
+.store .hero { border-radius: 20px; padding: 26px; min-height: 180px; color: #ffffff; }
 .store .hero .tag { font-size: 12px; opacity: 0.85; font-weight: 600; }
 .store .hero .name { font-size: 28px; font-weight: 700; }
 .store .hero .line { font-size: 14px; opacity: 0.92; }
@@ -77,14 +77,15 @@ const СТИЛЬ: &str = r#"
 .store .hero button.ghost label { color: #ffffff; }
 .store .dot { min-width: 8px; min-height: 8px; border-radius: 4px; padding: 0; border: none; background-color: alpha(@glower_fg, 0.25); }
 .store .dot.on { min-width: 22px; background-color: @glower_accent; }
-.store .card, .store .row { border-radius: 16px; padding: 12px 14px; background-color: alpha(@glower_fg, 0.045); border: 1px solid alpha(@glower_fg, 0.07); }
+.store .card, .store .row { border-radius: 16px; padding: 13px 14px; background-color: alpha(@glower_fg, 0.045); border: 1px solid alpha(@glower_fg, 0.07); }
 .store button.card:hover { background-color: alpha(@glower_fg, 0.08); }
 .store .card .n, .store .row .n { font-weight: 600; font-size: 15px; }
 .store .card .a, .store .row .a { font-size: 12px; opacity: 0.65; }
 .store .rank { font-weight: 700; color: @glower_accent2; }
 .store .stars { color: #ff9f43; }
-.store .ico { border-radius: 14px; min-width: 52px; min-height: 52px; font-size: 26px; }
-.store .ico-big { min-width: 112px; min-height: 112px; font-size: 52px; border-radius: 30px; }
+.store .ico { border-radius: 17px; min-width: 56px; min-height: 56px; font-size: 26px; }
+.store .ico-big { min-width: 112px; min-height: 112px; font-size: 52px; border-radius: 32px; }
+.store .hero .ico-big { min-width: 96px; min-height: 96px; border-radius: 28px; }
 .store button.get { background-image: none; background-color: @glower_accent; border-radius: 17px; border: none; box-shadow: none; padding: 6px 16px; min-width: 84px; }
 .store button.get label { color: #ffffff; font-weight: 600; }
 .store button.get:hover { background-color: shade(@glower_accent, 1.08); }
@@ -93,10 +94,15 @@ const СТИЛЬ: &str = r#"
 .store button.ghost { border-radius: 17px; border: 1px solid alpha(@glower_fg, 0.15); background: none; box-shadow: none; padding: 6px 14px; }
 .store button.ghost.on { color: @glower_accent2; border-color: @glower_accent2; }
 .store .facts { border: 1px solid alpha(@glower_fg, 0.08); border-radius: 16px; background-color: alpha(@glower_fg, 0.03); }
-.store .facts > box { padding: 12px; border-right: 1px solid alpha(@glower_fg, 0.08); }
+.store .facts flowboxchild { padding: 0; background: transparent; }
+.store .facts flowboxchild > box { padding: 12px; min-height: 62px; }
 .store .facts .b { font-weight: 700; font-size: 16px; }
 .store .facts .k { font-size: 12px; opacity: 0.6; }
-.store .shot { border-radius: 12px; border: 1px solid alpha(@glower_fg, 0.08); background: none; padding: 0; }
+.store .shot { min-width: 300px; min-height: 180px; border-radius: 12px; border: 1px solid alpha(@glower_fg, 0.08); background: none; padding: 0; }
+.store .shots { padding-bottom: 8px; }
+.store .hrow button.card { min-width: 310px; }
+.store .dh { margin-bottom: 4px; }
+.store .cols { margin-top: 8px; }
 .store .long { font-size: 14px; opacity: 0.85; }
 .store .info .k { opacity: 0.6; }
 .store .rev { border-radius: 14px; padding: 12px 14px; background-color: alpha(@glower_fg, 0.045); border: 1px solid alpha(@glower_fg, 0.07); }
@@ -114,6 +120,8 @@ const СТИЛЬ: &str = r#"
 .store .toast { background-color: @glower_bg3; border: 1px solid alpha(@glower_fg, 0.12); border-radius: 14px; padding: 10px 14px; min-width: 230px; }
 .store .toast .n { font-weight: 700; }
 .store .sug { padding: 4px; }
+.store .sug .ico { min-width: 28px; min-height: 28px; border-radius: 9px; font-size: 14px; }
+.store .sug .ico-big { min-width: 28px; min-height: 28px; }
 .store .side button.nav, .store button.card, .store .row, .store button.get, .store button.ghost, .store .seg button, .store .sug button, .store .dot { transition: background-color 180ms ease-out, color 180ms ease-out, border-color 180ms ease-out, box-shadow 180ms ease-out; }
 .store .sug button { border: none; background: none; box-shadow: none; padding: 6px 10px; border-radius: 8px; }
 .store .sug button:hover { background-color: alpha(@glower_fg, 0.08); }
@@ -218,10 +226,10 @@ fn настройки() -> Value {
 
 /// Боковая полоса: шире — со словами, в узком окне — одни значки, как
 /// в макете на телефоне. Слова тогда — в подсказке под мышью
-const ШИРЕ: i32 = 210;
-const УЖЕ: i32 = 60;
+const ШИРЕ: i32 = 260;
+const УЖЕ: i32 = 64;
 /// Окно уже этого — полоса сворачивается до значков
-const ПОРОГ_ОКНА: i32 = 1000;
+const ПОРОГ_ОКНА: i32 = 760;
 
 /// Свёрнута ли полоса сейчас
 fn свёрнуто() -> bool {
@@ -510,10 +518,13 @@ fn тост(п: &П, заголовок: &str, текст: &str) {
    его значки приносит агент. Нет и там — наш знак. Ради значка никто не
    ждёт: он подменяет знак, когда придёт. */
 
-fn значок(п: &П, прога: &Прога, большой: bool) -> gtk::Widget {
-    let размер = if большой { 112 } else { 52 };
+fn значок(п: &П, прога: &Прога, размер: i32) -> gtk::Widget {
+    let большой = размер >= 96;
     let место = gtk::Stack::new();
     место.set_valign(gtk::Align::Center);
+    место.set_size_request(размер, размер);
+    место.style_context().add_class("ico");
+    if большой { место.style_context().add_class("ico-big"); }
     // Пока настоящий значок программы не пришёл — значок темы по её роду
     // (символ шрифта — только если пары в теме нет)
     let символ = if прога.знак.is_empty() { "📦" } else { прога.знак.as_str() };
@@ -669,6 +680,7 @@ fn лента() -> (gtk::ScrolledWindow, gtk::Box) {
     л.set_policy(gtk::PolicyType::Automatic, gtk::PolicyType::Never);
     л.set_propagate_natural_height(true);
     let р = gtk::Box::new(gtk::Orientation::Horizontal, 12);
+    р.style_context().add_class("hrow");
     р.set_margin_bottom(8);
     л.add(&р);
     (л, р)
@@ -779,7 +791,7 @@ fn карточка_с_местом(п: &П, прога: &Прога, место
     б.style_context().add_class("card");
     б.set_relief(gtk::ReliefStyle::None);
     let р = gtk::Box::new(gtk::Orientation::Horizontal, 12);
-    р.add(&значок(п, прога, false));
+    р.add(&значок(п, прога, 56));
     let т = gtk::Box::new(gtk::Orientation::Vertical, 3);
     т.set_valign(gtk::Align::Center);
     т.set_hexpand(true);
@@ -805,7 +817,9 @@ fn карточка_с_местом(п: &П, прога: &Прога, место
     р.add(&т);
     р.add(&кнопка_установки(п, прога));
     б.add(&р);
-    б.set_size_request(330, -1);
+    // Не закрепляем ширину карточки: FlowBox сам раскладывает их по
+    // доступному месту, в узком окне оставляя одну колонку.
+    б.set_size_request(250, -1);
     let (п2, прога2) = (п.clone(), прога.clone());
     б.connect_clicked(move |_| открой_программу(&п2, прога2.clone()));
     б.upcast()
@@ -1567,7 +1581,7 @@ fn слайд(п: &П, в: &Value) -> gtk::Widget {
         ..Default::default()
     };
     знаю(п, &прога);
-    к.add(&значок(п, &прога, true));
+    к.add(&значок(п, &прога, 96));
     let т = gtk::Box::new(gtk::Orientation::Vertical, 6);
     т.set_hexpand(true);
     т.set_valign(gtk::Align::Center);
@@ -2029,12 +2043,13 @@ fn переключи_желаемое(п: &П, прога: &Прога) -> bool
     !есть
 }
 
-fn факт(факты: &gtk::Box, большое: &str, подпись: &str) {
+fn факт(факты: &gtk::FlowBox, большое: &str, подпись: &str) {
     if большое.is_empty() {
         return;
     }
     let ф = gtk::Box::new(gtk::Orientation::Vertical, 2);
     ф.set_hexpand(true);
+    ф.set_valign(gtk::Align::Center);
     let б = ярлык(большое, "b");
     б.set_xalign(0.5);
     let к = ярлык(подпись, "k");
@@ -2063,7 +2078,8 @@ fn программа(п: &П, прога: &Прога) {
     знаю(п, прога);
     кнопка_назад(п);
     let шапка = gtk::Box::new(gtk::Orientation::Horizontal, 20);
-    шапка.add(&значок(п, прога, true));
+    шапка.style_context().add_class("dh");
+    шапка.add(&значок(п, прога, 112));
     let т = gtk::Box::new(gtk::Orientation::Vertical, 4);
     т.set_hexpand(true);
     т.set_valign(gtk::Align::Center);
@@ -2102,19 +2118,30 @@ fn программа(п: &П, прога: &Прога) {
     действия.add(&поделиться);
     т.add(&действия);
     шапка.add(&т);
+    шапка.connect_size_allocate(|ш, а| {
+        let нужно = if а.width() < 620 { gtk::Orientation::Vertical } else { gtk::Orientation::Horizontal };
+        if ш.orientation() != нужно { ш.set_orientation(нужно); }
+    });
     п.тело.add(&шапка);
 
-    let факты = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+    let факты = gtk::FlowBox::new();
     факты.style_context().add_class("facts");
+    факты.set_selection_mode(gtk::SelectionMode::None);
     факты.set_homogeneous(true);
+    факты.set_min_children_per_line(2);
+    факты.set_max_children_per_line(4);
+    факты.set_row_spacing(0);
+    факты.set_column_spacing(0);
     факты.set_margin_top(20);
     факты.set_margin_bottom(6);
     п.тело.add(&факты);
     let снимки_з = ярлык("Скриншоты", "h");
     п.тело.add(&снимки_з);
     let (лента_снимков, снимки) = лента();
+    снимки.style_context().add_class("shots");
     п.тело.add(&лента_снимков);
     let колонки = gtk::Box::new(gtk::Orientation::Horizontal, 24);
+    колонки.style_context().add_class("cols");
     колонки.set_homogeneous(false);
     let левая = gtk::Box::new(gtk::Orientation::Vertical, 8);
     левая.set_hexpand(true);
@@ -2124,6 +2151,20 @@ fn программа(п: &П, прога: &Прога) {
     правая.set_hexpand(false);
     колонки.add(&левая);
     колонки.add(&правая);
+    // На узкой ширине сведения переходят под описание, а не сжимают его
+    // до нечитаемой колонки. При расширении возвращается двухколоночный вид.
+    {
+        let правая_адапт = правая.clone();
+        колонки.connect_size_allocate(move |к, а| {
+            let узко = а.width() < 820;
+            let нужно = if узко { gtk::Orientation::Vertical } else { gtk::Orientation::Horizontal };
+            if к.orientation() != нужно {
+                к.set_orientation(нужно);
+                правая_адапт.set_size_request(if узко { -1 } else { 300 }, -1);
+                правая_адапт.set_hexpand(узко);
+            }
+        });
+    }
     п.тело.add(&колонки);
     let похожие_место = gtk::Box::new(gtk::Orientation::Vertical, 0);
     п.тело.add(&похожие_место);
@@ -2520,6 +2561,7 @@ fn подскажи(п: &П, что: &str) {
     for прога in найдено {
         let б = gtk::Button::new();
         let р = gtk::Box::new(gtk::Orientation::Horizontal, 10);
+        р.add(&значок(п, &прога, 28));
         let и = gtk::Label::new(Some(&прога.имя));
         и.set_xalign(0.0);
         и.set_hexpand(true);
@@ -2693,7 +2735,7 @@ fn загрузки(п: &П) {
             let прога = Прога { пакет: ид.clone(), имя: имя.clone(), про: String::new(), знак: "🫙".into(), флатхаб: ид.clone(), источник: "flatpak".into(), ..Default::default() };
             let р = gtk::Box::new(gtk::Orientation::Horizontal, 12);
             р.style_context().add_class("row");
-            р.add(&значок(п, &прога, false));
+            р.add(&значок(п, &прога, 56));
             let т = gtk::Box::new(gtk::Orientation::Vertical, 2);
             т.set_hexpand(true);
             т.set_valign(gtk::Align::Center);
@@ -2740,7 +2782,7 @@ fn загрузки(п: &П) {
         };
         let р = gtk::Box::new(gtk::Orientation::Horizontal, 12);
         р.style_context().add_class("row");
-        р.add(&значок(п, &прога, false));
+        р.add(&значок(п, &прога, 56));
         let т = gtk::Box::new(gtk::Orientation::Vertical, 3);
         т.set_hexpand(true);
         т.set_valign(gtk::Align::Center);
@@ -2867,7 +2909,7 @@ pub fn запусти(доводы: Vec<String>) -> ! {
     gtk::StyleContext::add_provider_for_screen(&gtk::gdk::Screen::default().expect("экран"), &стиль, gtk::STYLE_PROVIDER_PRIORITY_APPLICATION + 1);
 
     let окно = gtk::Window::new(gtk::WindowType::Toplevel);
-    окно.set_default_size(1180, 760);
+    окно.set_default_size(1200, 780);
     окно.set_icon_name(Some("system-software-install"));
     окно.style_context().add_class("glower-app");
     crate::apps::строка_заголовка(&окно);
@@ -2891,18 +2933,30 @@ pub fn запусти(доводы: Vec<String>) -> ! {
     середина.add(&правая);
     let верх = gtk::Box::new(gtk::Orientation::Horizontal, 8);
     верх.style_context().add_class("top");
+    let пусто_слева = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+    пусто_слева.set_hexpand(true);
+    верх.add(&пусто_слева);
     let поле = gtk::SearchEntry::new();
-    поле.set_placeholder_text(Some("Найти приложение: gimp, telegram, htop…"));
+    поле.set_placeholder_text(Some("Найти приложение"));
     поле.set_width_chars(40);
-    поле.set_halign(gtk::Align::Start);
+    поле.set_max_width_chars(40);
+    поле.set_halign(gtk::Align::Center);
     верх.add(&поле);
+    let пусто_справа = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+    пусто_справа.set_hexpand(true);
+    верх.add(&пусто_справа);
+    верх.connect_size_allocate({
+        let поле = поле.clone();
+        move |_, а| поле.set_width_chars(if а.width() < 620 { 20 } else { 40 })
+    });
     правая.add(&верх);
     let подсказки = gtk::Popover::new(Some(&поле));
     подсказки.set_modal(false);
     подсказки.set_position(gtk::PositionType::Bottom);
     let подсказки_список = gtk::Box::new(gtk::Orientation::Vertical, 0);
     подсказки_список.style_context().add_class("sug");
-    подсказки_список.set_size_request(360, -1);
+    подсказки_список.set_size_request(280, -1);
+    подсказки_список.set_hexpand(true);
     подсказки.add(&подсказки_список);
     let тело = gtk::Box::new(gtk::Orientation::Vertical, 6);
     тело.style_context().add_class("body");

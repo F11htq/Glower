@@ -16,11 +16,12 @@ use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 const СТИЛЬ: &str = r#"
+.clock { background-color: @glower_bg; }
 .clock .big { font-size: 46px; font-weight: 300; font-feature-settings: "tnum"; }
 .clock .sub { opacity: 0.6; }
 .clock stackswitcher button { padding: 6px 16px; }
 .clock stackswitcher button:checked { background-image: none; background-color: alpha(@glower_accent, 0.55); color: #ffffff; }
-.clock .row { padding: 10px 12px; border-radius: 10px; background-color: alpha(@glower_fg, 0.05); }
+.clock .row { padding: 12px 14px; border-radius: 12px; background-color: alpha(@glower_fg, 0.05); border: 1px solid alpha(@glower_fg, 0.07); }
 .clock .row-time { font-size: 24px; font-weight: 300; }
 .clock button.day { min-width: 30px; padding: 2px 4px; border-radius: 8px; }
 .clock button.day.on { background-color: alpha(@glower_accent, 0.5); }
@@ -68,7 +69,7 @@ pub fn запусти(_доводы: Vec<String>) -> ! {
 
     let окно = gtk::Window::new(gtk::WindowType::Toplevel);
     окно.set_title("Часы");
-    окно.set_default_size(560, 600);
+    окно.set_default_size(600, 640);
     окно.set_icon_name(Some("alarm-symbolic"));
     окно.style_context().add_class("glower-app");
     crate::apps::строка_заголовка(&окно);

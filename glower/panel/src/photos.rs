@@ -17,6 +17,8 @@ use std::rc::Rc;
 
 const СТИЛЬ: &str = r#"
 .photos .stage { background-color: #0b0c10; }
+.photos .toolbar { padding: 8px 12px; }
+
 .photos .empty { font-size: 15px; opacity: 0.6; }
 "#;
 
@@ -216,7 +218,7 @@ pub fn запусти(доводы: Vec<String>) -> ! {
     gtk::StyleContext::add_provider_for_screen(&gtk::gdk::Screen::default().expect("экран"), &стиль, gtk::STYLE_PROVIDER_PRIORITY_APPLICATION + 1);
 
     let окно = gtk::Window::new(gtk::WindowType::Toplevel);
-    окно.set_default_size(1000, 700);
+    окно.set_default_size(1100, 740);
     окно.set_icon_name(Some("image-viewer"));
     окно.style_context().add_class("glower-app");
     crate::apps::строка_заголовка(&окно);

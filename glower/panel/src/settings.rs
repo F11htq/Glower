@@ -21,12 +21,12 @@ use std::time::Duration;
 const СТИЛЬ: &str = r#"
 .settings .sidebar { background-color: @glower_bg2; border-right: 1px solid alpha(@glower_fg, 0.07); }
 .settings .sidebar list { background-color: transparent; }
-.settings .sidebar row { padding: 7px 12px; border-radius: 8px; margin: 1px 8px; }
+.settings .sidebar row { padding: 8px 12px; border-radius: 10px; margin: 2px 8px; }
 .settings .sidebar row:selected { background-color: alpha(@glower_accent, 0.28); }
 .settings .sidebar entry { margin: 10px 10px 6px; }
-.settings .page { padding: 22px 28px 40px; }
+.settings .page { padding: 22px 24px 40px; }
 .settings .h1 { font-size: 22px; font-weight: 600; margin-bottom: 6px; }
-.settings .card { background-color: alpha(@glower_fg, 0.045); border-radius: 14px; padding: 6px 0; }
+.settings .card { background-color: alpha(@glower_fg, 0.045); border: 1px solid alpha(@glower_fg, 0.07); border-radius: 14px; padding: 6px 0; }
 .settings .card-t { font-size: 12px; opacity: 0.6; margin: 14px 4px 6px; }
 .settings .card.solo { margin-top: 14px; }
 .settings .sub { font-size: 13px; font-weight: 600; opacity: 0.8; margin: 8px 18px 2px; }
@@ -3947,7 +3947,7 @@ pub fn запусти(доводы: Vec<String>) -> ! {
     gtk::StyleContext::add_provider_for_screen(&gtk::gdk::Screen::default().expect("экран"), &стиль, gtk::STYLE_PROVIDER_PRIORITY_APPLICATION + 1);
 
     let окно = gtk::Window::new(gtk::WindowType::Toplevel);
-    окно.set_default_size(980, 680);
+    окно.set_default_size(1020, 720);
     окно.set_icon_name(Some("preferences-system"));
     окно.style_context().add_class("glower-app");
     crate::apps::строка_заголовка(&окно);
@@ -3957,7 +3957,7 @@ pub fn запусти(доводы: Vec<String>) -> ! {
     окно.add(&середина);
     let бок = gtk::Box::new(gtk::Orientation::Vertical, 0);
     бок.style_context().add_class("sidebar");
-    бок.set_size_request(240, -1);
+    бок.set_size_request(190, -1);
     let поиск = gtk::SearchEntry::new();
     поиск.set_placeholder_text(Some("Найти параметр"));
     бок.add(&поиск);
@@ -3968,6 +3968,16 @@ pub fn запусти(доводы: Vec<String>) -> ! {
     прокрутка_бока.add(&список);
     бок.add(&прокрутка_бока);
     середина.add(&бок);
+    {
+        let бок_адапт = бок.clone();
+        let ширина_бока = Cell::new(190);
+        середина.connect_size_allocate(move |_, а| {
+            let ширина = if а.width() < 760 { 150 } else { 190 };
+            if ширина_бока.replace(ширина) != ширина {
+                бок_адапт.set_size_request(ширина, -1);
+            }
+        });
+    }
 
     let страница_ = gtk::Box::new(gtk::Orientation::Vertical, 0);
     страница_.style_context().add_class("page");

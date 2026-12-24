@@ -15,22 +15,25 @@ use std::cell::Cell;
 use std::rc::Rc;
 
 const СТИЛЬ: &str = r#"
-.calendar .month { font-size: 22px; font-weight: 300; }
+.calendar { background-color: @glower_bg; }
+.calendar .month { font-size: 24px; font-weight: 300; }
 .calendar .dow { opacity: 0.55; font-size: 12px; padding: 4px; }
 .calendar button.day {
   border-radius: 10px;
   padding: 6px 8px;
   background-color: alpha(@glower_fg, 0.04);
+  border: 1px solid alpha(@glower_fg, 0.045);
 }
 .calendar button.day.out { opacity: 0.4; }
 .calendar button.day.today { box-shadow: inset 0 0 0 2px @glower_accent; }
 .calendar button.day.sel { background-color: alpha(@glower_accent, 0.25); }
 .calendar .num { font-weight: bold; }
 .calendar .ev { font-size: 11px; background-color: alpha(@glower_accent, 0.35); border-radius: 4px; padding: 0 4px; }
-.calendar .side { padding: 14px; border-left: 1px solid @glower_line; }
+.calendar .side { padding: 14px; border-left: 1px solid alpha(@glower_fg, 0.09); }
+.calendar .side.stacked { border-left: none; border-top: 1px solid alpha(@glower_fg, 0.09); padding: 12px 0 0; }
 .calendar .side-title { font-size: 16px; font-weight: bold; }
 .calendar button.event { padding: 8px 10px; border-radius: 10px; background-color: alpha(@glower_fg, 0.05); }
-.calendar button.event:hover { background-color: alpha(@glower_fg, 0.10); }
+.calendar button.event:hover { background-color: alpha(@glower_fg, 0.10); border-color: alpha(@glower_accent, 0.28); }
 .calendar .ev-time { font-weight: bold; min-width: 44px; }
 .calendar .ev-sub { font-size: 11px; opacity: 0.6; }
 "#;
@@ -147,7 +150,7 @@ pub fn запусти(_доводы: Vec<String>) -> ! {
 
     let окно = gtk::Window::new(gtk::WindowType::Toplevel);
     окно.set_title("Календарь");
-    окно.set_default_size(960, 640);
+    окно.set_default_size(1024, 680);
     окно.set_icon_name(Some("x-office-calendar"));
     окно.style_context().add_class("glower-app");
     crate::apps::строка_заголовка(&окно);
@@ -183,8 +186,21 @@ pub fn запусти(_доводы: Vec<String>) -> ! {
     лево.add(&сетка);
     let бок = gtk::Box::new(gtk::Orientation::Vertical, 8);
     бок.style_context().add_class("side");
-    бок.set_size_request(340, -1);
+    бок.set_size_request(320, -1);
     ряд.add(&бок);
+    {
+        let бок_адапт = бок.clone();
+        ряд.connect_size_allocate(move |контейнер, а| {
+            let узко = а.width() < 850;
+            let нужно = if узко { gtk::Orientation::Vertical } else { gtk::Orientation::Horizontal };
+            if контейнер.orientation() != нужно {
+                контейнер.set_orientation(нужно);
+                бок_адапт.set_size_request(if узко { -1 } else { 320 }, -1);
+                if узко { бок_адапт.style_context().add_class("stacked"); }
+                else { бок_адапт.style_context().remove_class("stacked"); }
+            }
+        });
+    }
 
     let к = Rc::new(Кал {
         год: Cell::new(сейчас.year()),

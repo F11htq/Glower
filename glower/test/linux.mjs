@@ -1269,6 +1269,21 @@ try {
               .every(с => маг.includes(с)) && /'\.\/store\.mjs'/.test(await readFile(join(root, 'agent', 'server.mjs'), 'utf8')));
           check('Магазин: источник и «только свободные» — из Параметров, и Магазин следит за ними',
             /"storeSource"/.test(пар) && /"storeFreeOnly"/.test(пар) && /storeSource/.test(маг) && /storeFreeOnly/.test(маг) && /monitor_file/.test(маг));
+          const общее = await readFile(join(root, 'panel', 'src', 'apps.rs'), 'utf8');
+          const кал = await readFile(join(root, 'panel', 'src', 'calendar.rs'), 'utf8');
+          const дисп = await readFile(join(root, 'panel', 'src', 'taskmgr.rs'), 'utf8');
+          const провод = await readFile(join(root, 'panel', 'src', 'explorer.rs'), 'utf8');
+          check('Приложения: общие поля, кнопки, списки, полосы прокрутки и прогресс используют дизайн-систему',
+            ['glower-app button:disabled', 'glower-app entry:focus', 'glower-app list row:selected', 'glower-app scrollbar slider', 'glower-app progressbar progress']
+              .every(с => общее.includes(с)));
+          check('Интерфейсы: магазин, календарь и диспетчер адаптируют компоновку к ширине окна',
+            /а\.width\(\) < 820/.test(маг) && /а\.width\(\) < 850/.test(кал)
+              && /а\.width\(\) < 680/.test(дисп) && /а\.width\(\) < 720/.test(провод));
+          check('Магазин: компоновка «Орбиты» — витрина, горизонтальные ленты, карточки, гибкие факты и страница приложения',
+            /style_context\(\)\.add_class\("hero"\)/.test(маг) && /style_context\(\)\.add_class\("hrow"\)/.test(маг)
+              && /set_min_children_per_line\(2\)/.test(маг) && /set_max_children_per_line\(4\)/.test(маг)
+              && /style_context\(\)\.add_class\("dh"\)/.test(маг) && /style_context\(\)\.add_class\("cols"\)/.test(маг)
+              && /\.store \.hrow button\.card/.test(маг) && /\.store \.hero \.ico-big/.test(маг));
         }
         {
           // Сон: машина гасла и сразу включалась — находим, кто будил
