@@ -1301,10 +1301,10 @@ Maintainer: GlowerOS <noreply@glower.local>
 Installed-Size: 21440
 Depends: python3, nodejs, labwc, systemd-timesyncd | time-daemon, iputils-ping, libgtk-3-0t64 | libgtk-3-0, libgtk-layer-shell0, libpam0g, adwaita-icon-theme, librsvg2-common, wtype, wlsunset, swayidle, wl-clipboard, wf-recorder, libarchive-tools, gvfs-backends, dconf-gsettings-backend | gsettings-backend, gsettings-desktop-schemas, gnome-themes-extra, rsync, udisks2, libseat1, libinput10, libgbm1, libxkbcommon0, libegl1, xwayland
 Filename: ./glower_12.7_amd64.deb
-Size: 8538938
-MD5sum: cdc050cd35a2697e9f38aee28d0f6c60
-SHA1: b5299c7ccc021693f67fc26babf45108d26212cd
-SHA256: 5bb110ac465ceab5f088d9d85249a063fd3e5b455a7f98a600bc152b84e49e6b
+Size: 8538792
+MD5sum: 128a5f18c347b611e05e9d7b665de56d
+SHA1: d5f25dd820b84dc444216b4071b140743f18a7a3
+SHA256: 4510ed1416e96f56cb918763ff2f321a1b32560eec790513ba6a4d588476500b
 Section: misc
 Priority: optional
 Description: GlowerOS — оболочка, агент и сценарии системы
