@@ -830,7 +830,7 @@ try {
         !/glower_\*_all\.deb/.test(сборка) && (сборка.match(/glower_\*\.deb/g) || []).length >= 2);
       check('панель кладётся в образ и в пакет обновления (тогда он amd64)',
         /panel\/target\/release\/glower-panel/.test(образ2) && /usr\/bin\/glower-panel/.test(образ2)
-          && пакет.includes('usr/bin/glower-panel') && /ARCH=amd64/.test(пакет)
+          && пакет.includes('usr/bin/glower-panel') && пакет.includes('usr/bin/glower-admin') && /ARCH=amd64/.test(пакет)
           && /glower_\$\{DEB_VER\}_\$\{ARCH\}\.deb/.test(пакет) && /libgtk-layer-shell0/.test(пакет));
       {
         const сеанс2 = await readFile(join(root, 'linux', 'glower-session'), 'utf8');
