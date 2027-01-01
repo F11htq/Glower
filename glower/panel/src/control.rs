@@ -238,7 +238,7 @@ fn рисуй(п: &П) {
                 иди(&п2, вид);
             });
             п.тело.add(&назад);
-            let заголовок = gtk::Label::new(Some(pункт.имя));
+            let заголовок = gtk::Label::new(Some(пункт.имя));
             заголовок.style_context().add_class("h");
             заголовок.set_xalign(0.0);
             заголовок.set_margin_top(10);
