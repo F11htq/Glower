@@ -63,6 +63,7 @@ const ALLOW_LAUNCH = process.argv.includes('--allow-launch');  // запуск �
 const ALLOW_INSTALL= process.argv.includes('--allow-install'); // установка системы на диск
 const ALLOW_NET    = process.argv.includes('--allow-net');     // подключение к сетям Wi-Fi
 const ALLOW_PKG    = process.argv.includes('--allow-packages'); // установка программ машины
+const ALLOW_ADMIN  = process.argv.includes('--allow-admin'); // административные действия панели управления
 const SYSTEM       = process.argv.includes('--system') || ALLOW_POWER || ALLOW_LAUNCH;
 
 /* счётчик изменений: оболочка по нему понимает, что папку правили снаружи */
@@ -166,6 +167,7 @@ if (SYSTEM){
     ...(await import('./sleep.mjs')).sleep({ allowPower:ALLOW_POWER }),
     ...(await import('./store.mjs')).store(),
     ...(await import('./screens.mjs')).screens(),
+    ...(await import('./admin.mjs')).admin(ALLOW_ADMIN),
     async 'sys.caps'(){ return m.capabilities({ power:ALLOW_POWER, launch:ALLOW_LAUNCH, open:ALLOW_OPEN, install:ALLOW_INSTALL, net:ALLOW_NET, packages:ALLOW_PKG }); }
   };
   /* Папку Windows готовим заранее — только в настоящем сеансе, где
@@ -555,6 +557,7 @@ server.listen(PORT, '127.0.0.1', () => {
     console.log(`    установка на диск: ${ALLOW_INSTALL ? 'разрешена ключом --allow-install' : 'выключена'}`);
     console.log(`    сети Wi-Fi:        ${ALLOW_NET ? 'разрешены ключом --allow-net' : 'выключены'}`);
     console.log(`    программы машины:  ${ALLOW_PKG ? 'разрешены ключом --allow-packages' : 'выключены'}`);
+    console.log(`    администрирование: ${ALLOW_ADMIN ? 'разрешено ключом --allow-admin (системные действия)' : 'только просмотр; изменения выключены'}`);
   }
   console.log(`  Произвольные команды агенту недоступны в любом режиме.\n`);
 });

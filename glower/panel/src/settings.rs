@@ -106,6 +106,7 @@ struct Окно {
     /// Раздел нарисован без рассказа страницы — дорисовать, когда придёт
     ждёт_страницу: Cell<bool>,
     итог_раскладок: RefCell<Option<gtk::Label>>,
+    встроено: bool,
 }
 
 type П = Rc<Окно>;
@@ -482,7 +483,7 @@ fn рисуй(п: &П) {
         ВКЛАДКА_ОБНОВЛЕНИЙ.with(|в| в.set(0));
     }
     let раздел = РАЗДЕЛЫ.iter().find(|р| р.id == id).copied().unwrap_or(РАЗДЕЛЫ[0]);
-    п.окно.set_title(&format!("{} — Параметры", раздел.имя));
+    п.окно.set_title(&format!("{} — {}", раздел.имя, if п.встроено { "Панель управления" } else { "Параметры" }));
     let шапка = gtk::Box::new(gtk::Orientation::Horizontal, 10);
     let знак = crate::apps::значок_эмодзи(раздел.знак, 24);
     знак.set_valign(gtk::Align::Center);
@@ -3940,6 +3941,90 @@ fn заполни_список(п: &П, что: &str) {
     п.список.show_all();
 }
 
+/// Встроенная страница системных параметров для Панели управления.
+/// Использует те же GTK-виджеты, RPC-вызовы и обработчики, что и отдельное
+/// приложение «Параметры», но не создаёт второго окна.
+pub struct ВстроеннаяСтраница {
+    _состояние: П,
+}
+
+pub fn встрои(окно: &gtk::Window, host: &gtk::Box, id: &str) -> Option<ВстроеннаяСтраница> {
+    let раздел = РАЗДЕЛЫ.iter().find(|р| р.id == id)?;
+    // Стили страниц Параметров нужны и внутри Панели управления.
+    let стиль = gtk::CssProvider::new();
+    стиль.load_from_data(СТИЛЬ.as_bytes()).ok()?;
+    if let Some(экран) = gtk::gdk::Screen::default() {
+        gtk::StyleContext::add_provider_for_screen(&экран, &стиль, gtk::STYLE_PROVIDER_PRIORITY_APPLICATION + 1);
+    }
+
+    очисти(host);
+    let страница_ = gtk::Box::new(gtk::Orientation::Vertical, 0);
+    страница_.style_context().add_class("page");
+    страница_.set_hexpand(true);
+    let прокрутка = gtk::ScrolledWindow::new(None::<&gtk::Adjustment>, None::<&gtk::Adjustment>);
+    прокрутка.set_policy(gtk::PolicyType::Never, gtk::PolicyType::Automatic);
+    прокрутка.set_hexpand(true);
+    прокрутка.set_vexpand(true);
+    прокрутка.add(&страница_);
+    host.add(&прокрутка);
+
+    let все: Vec<&'static str> = РАЗДЕЛЫ.iter().map(|р| р.id).collect();
+    let состояние: П = Rc::new(Окно {
+        окно: окно.clone(),
+        список: gtk::ListBox::new(),
+        страница: страница_,
+        прокрутка,
+        видимые: RefCell::new(все),
+        текущий: Cell::new(раздел.id),
+        поколение: Cell::new(0),
+        сост: RefCell::new(Value::Null),
+        ждёт_страницу: Cell::new(false),
+        итог_раскладок: RefCell::new(None),
+        встроено: true,
+    });
+
+    // Стол сообщает те же данные, что и отдельным Параметрам. Слабая ссылка
+    // позволяет завершить слушатель после ухода со страницы.
+    let вести = слушай(&["параметры"], &["параметры-итог", "параметры-раздел"]);
+    let слабая = Rc::downgrade(&состояние);
+    glib::MainContext::default().spawn_local(async move {
+        while let Ok(в) = вести.recv().await {
+            let Some(п) = слабая.upgrade() else { break };
+            match в.тема.as_str() {
+                "параметры" => {
+                    let первый_раз = !есть_страница(&п);
+                    *п.сост.borrow_mut() = в.что;
+                    if первый_раз && (п.ждёт_страницу.get() || matches!(п.текущий.get(), "home" | "about")) {
+                        рисуй(&п);
+                    }
+                }
+                "параметры-раздел" => {
+                    if let Some(id) = в.что.as_str().and_then(|id| РАЗДЕЛЫ.iter().find(|р| р.id == id).map(|р| р.id)) {
+                        перейди(&п, id);
+                        п.окно.present();
+                    }
+                }
+                "параметры-итог" => {
+                    if let Some(л) = п.итог_раскладок.borrow().as_ref() {
+                        let ошибка = строка(&в.что, "ошибка");
+                        л.set_text(&if !ошибка.is_empty() {
+                            format!("Не удалось передать системе: {ошибка}")
+                        } else if в.что["сразу"].as_bool() == Some(true) {
+                            "Раскладки применены.".into()
+                        } else {
+                            "Раскладки сохранены — заработают со следующего входа в систему.".into()
+                        });
+                    }
+                }
+                _ => {}
+            }
+        }
+    });
+    рисуй(&состояние);
+    host.show_all();
+    Some(ВстроеннаяСтраница { _состояние: состояние })
+}
+
 pub fn запусти(доводы: Vec<String>) -> ! {
     подготовь("glower-settings", "Параметры");
     let стиль = gtk::CssProvider::new();
@@ -4017,6 +4102,7 @@ pub fn запусти(доводы: Vec<String>) -> ! {
         сост: RefCell::new(Value::Null),
         ждёт_страницу: Cell::new(false),
         итог_раскладок: RefCell::new(None),
+        встроено: false,
     });
     заполни_список(&п, "");
     {
