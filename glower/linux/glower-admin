@@ -1,0 +1,161 @@
+#!/usr/bin/env bash
+# Небольшие штатные инструменты администрирования GlowerOS.
+set -uo pipefail
+
+pause() { printf '\n'; read -r -p 'Enter — продолжить...' _; }
+need_cmd() { command -v "$1" >/dev/null 2>&1 || { echo "Не найдена команда: $1"; pause; return 1; }; }
+
+services() {
+  need_cmd systemctl || return
+  while true; do
+    echo
+    echo '=== СЛУЖБЫ ==='
+    mapfile -t units < <(systemctl list-units --type=service --all --no-legend --plain 2>/dev/null | awk '{print $1}' | grep -E '^[A-Za-z0-9_.@:-]+\.service$' | sort -u)
+    if ((${#units[@]} == 0)); then echo 'Список служб пуст.'; pause; return; fi
+    select unit in "${units[@]}" 'Обновить список' 'Назад'; do
+      [[ -n "${unit:-}" ]] || { echo 'Выберите номер из списка.'; continue; }
+      case "$unit" in
+        'Обновить список') break ;;
+        'Назад') return ;;
+      esac
+      if [[ ! "$unit" =~ ^[A-Za-z0-9_.@:-]+\.service$ ]]; then echo 'Недопустимое имя службы.'; break; fi
+      echo
+      systemctl status --no-pager --full "$unit" 2>&1 | sed -n '1,18p'
+      echo
+      select action in 'Запустить' 'Остановить' 'Перезапустить' 'Назад'; do
+        case "$action" in
+          'Запустить') verb=start ;;
+          'Остановить') verb=stop ;;
+          'Перезапустить') verb=restart ;;
+          'Назад') break ;;
+          *) echo 'Выберите номер.'; continue ;;
+        esac
+        case "$unit" in
+          glower-session.service|display-manager.service|systemd-logind.service|dbus.service|NetworkManager.service|network-manager.service|sshd.service|ssh.service)
+            echo "Изменение критически важной службы $unit из этого меню запрещено."
+            ;;
+          *)
+            echo "Выполняется: sudo systemctl $verb $unit"
+            sudo systemctl "$verb" "$unit" && echo 'Команда выполнена.' || echo 'Не удалось выполнить команду.'
+            ;;
+        esac
+        pause
+        break
+      done
+      break
+    done
+    [[ "${unit:-}" == 'Назад' ]] && return
+  done
+}
+
+journal() {
+  need_cmd journalctl || return
+  while true; do
+    echo
+    echo '=== ЖУРНАЛ СОБЫТИЙ ==='
+    select choice in 'Ошибки текущей загрузки' 'Предупреждения и ошибки' 'Весь журнал текущей загрузки' 'Журнал конкретной службы' 'Назад'; do
+      case "$choice" in
+        'Ошибки текущей загрузки') journalctl -b -p err --no-pager -n 250; pause; break ;;
+        'Предупреждения и ошибки') journalctl -b -p warning --no-pager -n 250; pause; break ;;
+        'Весь журнал текущей загрузки') journalctl -b --no-pager -n 250; pause; break ;;
+        'Журнал конкретной службы')
+          read -r -p 'Имя службы (например NetworkManager.service): ' unit
+          if [[ "$unit" =~ ^[A-Za-z0-9_.@:-]+\.service$ ]]; then journalctl -b -u "$unit" --no-pager -n 250; else echo 'Некорректное имя службы.'; fi
+          pause; break ;;
+        'Назад') return ;;
+        *) echo 'Выберите номер.' ;;
+      esac
+    done
+  done
+}
+
+autostart() {
+  need_cmd systemctl || return
+  while true; do
+    echo
+    echo '=== АВТОЗАГРУЗКА ==='
+    echo '1) Службы пользователя systemd'
+    echo '2) Приложения .desktop'
+    echo '3) Назад'
+    read -r -p 'Выбор: ' mode
+    case "$mode" in
+      1)
+        mapfile -t units < <(systemctl --user list-unit-files --type=service --no-legend 2>/dev/null | awk '$1 ~ /\.service$/ {print $1}')
+        if ((${#units[@]} == 0)); then echo 'Пользовательские службы не найдены.'; pause; continue; fi
+        select unit in "${units[@]}" 'Назад'; do
+          [[ -n "${unit:-}" ]] || { echo 'Выберите номер.'; continue; }
+          [[ "$unit" == 'Назад' ]] && break
+          [[ "$unit" =~ ^[A-Za-z0-9_.@:-]+\.service$ ]] || { echo 'Недопустимое имя.'; break; }
+          systemctl --user status --no-pager "$unit" 2>&1 | sed -n '1,12p'
+          select action in 'Включить' 'Отключить' 'Назад'; do
+            case "$action" in
+              'Включить') systemctl --user enable "$unit"; break ;;
+              'Отключить') systemctl --user disable "$unit"; break ;;
+              'Назад') break ;;
+              *) echo 'Выберите номер.' ;;
+            esac
+          done
+          pause; break
+        done
+        ;;
+      2)
+        local_dir="${XDG_CONFIG_HOME:-$HOME/.config}/autostart"
+        mkdir -p "$local_dir"
+        declare -A files=()
+        for dir in "$local_dir" /etc/xdg/autostart; do
+          [[ -d "$dir" ]] || continue
+          while IFS= read -r -d '' f; do files["$(basename "$f")]="$f"; done < <(find "$dir" -maxdepth 1 -type f -name '*.desktop' -print0)
+        done
+        names=("${!files[@]}")
+        if ((${#names[@]} == 0)); then echo 'Ярлыки автозапуска не найдены.'; pause; continue; fi
+        mapfile -t names < <(printf '%s\n' "${names[@]}" | sort)
+        select name in "${names[@]}" 'Назад'; do
+          [[ -n "${name:-}" ]] || { echo 'Выберите номер.'; continue; }
+          [[ "$name" == 'Назад' ]] && break
+          src="${files[$name]}"
+          target="$local_dir/$name"
+          [[ -f "$target" ]] || cp -- "$src" "$target"
+          echo "Файл: $target"
+          if grep -q '^Hidden=true' "$target"; then current='отключено'; else current='включено'; fi
+          echo "Сейчас: $current"
+          select action in 'Включить' 'Отключить' 'Назад'; do
+            case "$action" in
+              'Включить')
+                if grep -q '^Hidden=' "$target"; then sed -i 's/^Hidden=.*/Hidden=false/' "$target"; else printf '\nHidden=false\n' >> "$target"; fi
+                echo 'Автозапуск включён для текущего пользователя.'; break ;;
+              'Отключить')
+                if grep -q '^Hidden=' "$target"; then sed -i 's/^Hidden=.*/Hidden=true/' "$target"; else printf '\nHidden=true\n' >> "$target"; fi
+                echo 'Автозапуск отключён для текущего пользователя.'; break ;;
+              'Назад') break ;;
+              *) echo 'Выберите номер.' ;;
+            esac
+          done
+          pause; break
+        done
+        ;;
+      3) return ;;
+      *) echo 'Введите 1, 2 или 3.' ;;
+    esac
+  done
+}
+
+disks() {
+  echo
+  echo '=== ДИСКИ И РАЗДЕЛЫ (только просмотр) ==='
+  if command -v lsblk >/dev/null 2>&1; then lsblk -o NAME,TYPE,SIZE,FSTYPE,LABEL,UUID,MOUNTPOINTS,MODEL; else echo 'lsblk не найден.'; fi
+  echo
+  if command -v df >/dev/null 2>&1; then df -hT; fi
+  echo
+  if command -v findmnt >/dev/null 2>&1; then findmnt -o TARGET,SOURCE,FSTYPE,OPTIONS; fi
+  echo
+  echo 'Изменение разделов и форматирование здесь намеренно не выполняются.'
+  pause
+}
+
+case "${1:-}" in
+  services) services ;;
+  journal) journal ;;
+  autostart) autostart ;;
+  disks) disks ;;
+  *) echo 'Использование: glower-admin {services|journal|autostart|disks}'; exit 2 ;;
+esac

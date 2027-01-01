@@ -53,7 +53,7 @@ for prog in glower-lock glower-login glower-notepad glower-calc glower-files glo
             glower-paint glower-calendar glower-clock glower-todo glower-props glower-scan glower-run glower-control; do
   ln -sf glower-panel "$PREFIX/bin/$prog"
 done
-for prog in glower-menu glower-desk glower-shot glower-open-package glower-exe glower-tray; do
+for prog in glower-menu glower-desk glower-shot glower-open-package glower-exe glower-tray glower-admin; do
   install -m 755 "$SRC/linux/$prog" "$PREFIX/bin/$prog"
 done
 # Свой оконный сервер — если собран (cd wm && cargo build --release --locked)

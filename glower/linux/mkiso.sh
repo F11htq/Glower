@@ -524,6 +524,7 @@ install -m 755 "$SRC/linux/glower-menu" "$ROOTFS/usr/bin/glower-menu"
 # И такой же — для рабочих столов: Win с Page Up/Down, как в GNOME
 install -m 755 "$SRC/linux/glower-desk" "$ROOTFS/usr/bin/glower-desk"
 install -m 755 "$SRC/linux/glower-exe" "$ROOTFS/usr/bin/glower-exe"
+install -m 755 "$SRC/linux/glower-admin" "$ROOTFS/usr/bin/glower-admin"
 # Пароль на замке (glower-lock) проверяет PAM своей службой — той же
 # проверкой, что и вход в систему
 install -d "$ROOTFS/etc/pam.d"
