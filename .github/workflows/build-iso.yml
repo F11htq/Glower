@@ -124,6 +124,7 @@ jobs:
           path: |
             glower.iso
             glower.iso.sha256
+            glower_*.deb
           retention-days: 14
 
       - name: Выложить в релиз
